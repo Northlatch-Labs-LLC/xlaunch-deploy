@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\EmailNotificationSettings;
 use App\Models\ScheduledDatabaseBackup;
 use App\Models\ScheduledDatabaseBackupExecution;
 use App\Models\ScheduledTask;
@@ -16,6 +17,19 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     // Freeze time for consistent testing
     Carbon::setTestNow('2025-01-15 12:00:00');
+
+    // app:init reads InstanceSettings via instanceSettings() (findOrFail(0))
+    // before its cleanup steps; RefreshDatabase leaves the table empty.
+    // seedInstanceSettings() pins the id=0 row it expects.
+    seedInstanceSettings();
+
+    // app:init runs artisan optimize, which writes the config/route/event
+    // caches to the APP_*_CACHE paths (phpunit.xml) under .phpunit.cache.
+    // The harness keeps that tree absent so cached files are never read;
+    // the write side still needs the directory to exist.
+    if (! is_dir('.phpunit.cache/cache')) {
+        mkdir('.phpunit.cache/cache', 0755, true);
+    }
 
     // Fake notifications to ensure none are sent
     Notification::fake();
@@ -85,16 +99,17 @@ test('app:init marks stuck database backup executions as failed', function () {
     // Create a team for the scheduled backup
     $team = Team::factory()->create();
 
-    // Create a database
-    $database = StandalonePostgresql::factory()->create([
-        'team_id' => $team->id,
-    ]);
-
-    // Create a scheduled backup
-    $scheduledBackup = ScheduledDatabaseBackup::factory()->create([
-        'team_id' => $team->id,
-        'database_id' => $database->id,
+    // Create a scheduled backup. No StandalonePostgresql factory exists and
+    // none is needed: the cleanup only updates execution rows by status and
+    // never resolves the database row (see MissingDatabaseBackupNotificationTest).
+    $scheduledBackup = ScheduledDatabaseBackup::create([
+        'enabled' => true,
+        'frequency' => '0 0 * * *',
+        'save_s3' => false,
         'database_type' => StandalonePostgresql::class,
+        'database_id' => 999,
+        'team_id' => $team->id,
+        'missing_backup_notification_days' => 2,
     ]);
 
     // Create multiple backup executions with 'running' status
@@ -184,8 +199,11 @@ test('app:init handles cleanup when no stuck executions exist', function () {
 });
 
 test('cleanup does not send notifications even when team has notification settings', function () {
-    // Create a team with notification settings enabled
-    $team = Team::factory()->create([
+    // Team SMTP settings live in EmailNotificationSettings since the
+    // migrate_email_notification_settings_from_teams_table migration.
+    $team = Team::factory()->create();
+    EmailNotificationSettings::create([
+        'team_id' => $team->id,
         'smtp_enabled' => true,
         'smtp_from_address' => 'test@example.com',
     ]);

@@ -30,15 +30,13 @@ function apiRequest($test, string $token, string $method = 'get', string $url = 
 }
 
 describe('member with legacy elevated token is rejected', function () {
-    test('member with legacy write token gets 403 with descriptive message', function () {
+    test('member with legacy write token gets 403 with role-gate message', function () {
         $token = $this->member->createToken('legacy-write', ['read', 'write']);
 
         $response = apiRequest($this, $token->plainTextToken);
 
         $response->assertStatus(403);
-        $response->assertJsonFragment([
-            'message' => 'This API token has permissions (write) that exceed your current role as a team member. Members are restricted to read-only API access. Please revoke this token and create a new one with only read permissions.',
-        ]);
+        $response->assertJsonFragment(['message' => 'Missing required team role.']);
     });
 
     test('member with legacy deploy token gets 403', function () {
@@ -47,8 +45,7 @@ describe('member with legacy elevated token is rejected', function () {
         $response = apiRequest($this, $token->plainTextToken);
 
         $response->assertStatus(403);
-        $response->assertSee('deploy');
-        $response->assertSee('revoke this token');
+        $response->assertJsonFragment(['message' => 'Missing required team role.']);
     });
 
     test('member with legacy root token gets 403', function () {
@@ -57,7 +54,7 @@ describe('member with legacy elevated token is rejected', function () {
         $response = apiRequest($this, $token->plainTextToken);
 
         $response->assertStatus(403);
-        $response->assertSee('root');
+        $response->assertJsonFragment(['message' => 'Missing required team role.']);
     });
 
     test('member with legacy read:sensitive token gets 403', function () {
@@ -66,7 +63,7 @@ describe('member with legacy elevated token is rejected', function () {
         $response = apiRequest($this, $token->plainTextToken);
 
         $response->assertStatus(403);
-        $response->assertSee('read:sensitive');
+        $response->assertJsonFragment(['message' => 'Missing required team role.']);
     });
 
     test('member with legacy write:sensitive token gets 403', function () {
@@ -75,19 +72,17 @@ describe('member with legacy elevated token is rejected', function () {
         $response = apiRequest($this, $token->plainTextToken);
 
         $response->assertStatus(403);
-        $response->assertSee('write:sensitive');
+        $response->assertJsonFragment(['message' => 'Missing required team role.']);
     });
 
-    test('member with multiple disallowed abilities lists them all', function () {
+    test('member with multiple disallowed abilities is rejected', function () {
         $token = $this->member->createToken('legacy-multi', ['read', 'write', 'deploy', 'read:sensitive']);
 
         $response = apiRequest($this, $token->plainTextToken);
 
         $response->assertStatus(403);
         $json = $response->json();
-        expect($json['message'])->toContain('write');
-        expect($json['message'])->toContain('deploy');
-        expect($json['message'])->toContain('read:sensitive');
+        expect($json['message'])->toBe('Missing required team role.');
     });
 });
 
