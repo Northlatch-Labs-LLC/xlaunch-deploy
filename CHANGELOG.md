@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 
 - The data model and the Incus client, off by default
 - Create, meter, bill overage, and tie the life of a machine to the plan
+- *(ignore)* Block real env files from git staging
 - One-off runner SSH diagnostic
 - Parametrized runner SSH diagnostic
 - A one-off HTTP probe from the runner itself
@@ -37,9 +38,17 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Update changelog
-- One-off runner SSH diagnostic
-- Parametrized runner SSH diagnostic
-- A one-off HTTP probe from the runner itself
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
 - Update changelog
 - Update changelog
 - Update changelog
@@ -61,6 +70,7 @@ All notable changes to this project will be documented in this file.
 - *(xlaunch)* Triage pass 7a — TeamInvitationCsrf family greened (I10 salvage, controller-finished)
 - *(xlaunch)* Triage pass 7b — sidebar/active-tab/backup-validation/ip-uniqueness families (I11 salvage, 4 of 6 green)
 - *(xlaunch)* Triage pass 7b final — SentinelUpdateCheckIndependence repinned to post-424dbd36ff architecture (I11 salvage, controller-finished)
+- Enable instance API by default in test seeding (fix merge-caused 403s)
 
 ### ⚙️ Miscellaneous Tasks
 
