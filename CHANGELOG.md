@@ -13,6 +13,9 @@ All notable changes to this project will be documented in this file.
 
 - The data model and the Incus client, off by default
 - Create, meter, bill overage, and tie the life of a machine to the plan
+- One-off runner SSH diagnostic
+- Parametrized runner SSH diagnostic
+- A one-off HTTP probe from the runner itself
 - *(ignore)* Block real env files from git staging
 
 ### 📚 Documentation
@@ -27,6 +30,16 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- One-off runner SSH diagnostic
+- Parametrized runner SSH diagnostic
+- A one-off HTTP probe from the runner itself
 - Update changelog
 - Update changelog
 - Update changelog

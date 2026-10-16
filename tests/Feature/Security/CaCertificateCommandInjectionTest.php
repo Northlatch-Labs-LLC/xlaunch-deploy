@@ -1,11 +1,14 @@
 <?php
 
 use App\Livewire\Server\CaCertificate\Show;
+use App\Models\InstanceSettings;
+use App\Models\PrivateKey;
 use App\Models\Server;
 use App\Models\SslCertificate;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -18,9 +21,18 @@ beforeEach(function () {
     $this->actingAs($this->user);
     session(['currentTeam' => $this->team]);
 
+    // The server factory points private_key_id at id 1 without creating it; the save
+    // path loads the key to build its SSH commands, so give the server a real one.
+    $privateKey = PrivateKey::factory()->create(['team_id' => $this->team->id]);
     $this->server = Server::factory()->create([
         'team_id' => $this->team->id,
+        'private_key_id' => $privateKey->id,
     ]);
+
+    // The suite pins certificate sanitization, not SSH transport: skip the synchronous
+    // multiplex precheck and keep the remote write/regeneration jobs off the queue.
+    config(['constants.ssh.mux_enabled' => false]);
+    Queue::fake();
 });
 
 function generateSelfSignedCert(): string
