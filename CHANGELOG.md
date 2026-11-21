@@ -4,23 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [unreleased]
 
-### 📚 Documentation
-
-- Update changelog
-- Rewrite README for GridFrames; harden PR quality gate
-
-### ⚙️ Miscellaneous Tasks
-
-- Pseudonymize local developer path in test fixture
-
-## [4.4.14] - 2026-10-18
-
 ### 🚀 Features
 
 - *(legal)* Cookie consent notice on public pages
 
 ### 🐛 Bug Fixes
 
+- Remove environment gate, fix StrictHostKeyChecking typo in deploy-ovh.yml
 - *(xlaunch)* Three app defects flagged by triage — domains filter, is_literal cast, sentinel gate (I3)
 - *(build)* Pin serversideup base image by digest
 
@@ -35,6 +25,7 @@ All notable changes to this project will be documented in this file.
 - *(ignore)* Block real env files from git staging
 - Untrack environment files, add placeholder templates
 - Stop tracking .env.dusk.ci (PR #1 missed it; populated 8-char DB_PASSWORD, CI-local dummy per estate audit)
+- Unify northlatch upstream with reconciled line (security env-untrack, v5 deferral, CI gates)
 
 ### 📚 Documentation
 
@@ -72,6 +63,11 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Update changelog
+- Rewrite README for GridFrames; harden PR quality gate
 - Update changelog
 - Update changelog
 - Update changelog
@@ -90,14 +86,19 @@ All notable changes to this project will be documented in this file.
 - *(xlaunch)* Triage pass 7b — sidebar/active-tab/backup-validation/ip-uniqueness families (I11 salvage, 4 of 6 green)
 - *(xlaunch)* Triage pass 7b final — SentinelUpdateCheckIndependence repinned to post-424dbd36ff architecture (I11 salvage, controller-finished)
 - Enable instance API by default in test seeding (fix merge-caused 403s)
+- Enable instance API by default in test seeding (fix merge-caused 403s)
 
 ### ⚙️ Miscellaneous Tasks
 
+- Add OVH production deploy workflow
 - *(xlaunch)* Test gate — pest in CI, release needs green suite (I1)
 - Exempt operator from pr-quality rejection
 - Remove coercive STRAWBERRY mandate from PR template
+- Pseudonymize local developer path in test fixture
+- Exempt operator from pr-quality rejection
+- Remove coercive STRAWBERRY mandate from PR template
 
-## [4.4.0] - 2026-09-24
+## [1.0.0] - 2026-09-23
 
 ### 🚀 Features
 
@@ -6063,7 +6064,6 @@ All notable changes to this project will be documented in this file.
 - *(s3)* Allow uppercase letters in S3 bucket names
 - *(backups)* Keep service DB context after deleting a schedule
 - *(services)* Keep Traefik subtype from stored service type
-- Remove environment gate, fix StrictHostKeyChecking typo in deploy-ovh.yml
 
 ### 💼 Other
 
@@ -8473,7 +8473,6 @@ All notable changes to this project will be documented in this file.
 - *(notifications)* Remove broken notification interface
 - *(auth)* Remove unneeded return
 - *(sentinel)* Bump sentinel version from 0.0.22 to 1.0.1
-- Add OVH production deploy workflow
 
 ### ◀️ Revert
 
