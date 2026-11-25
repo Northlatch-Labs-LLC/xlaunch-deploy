@@ -2,21 +2,6 @@
 
 All notable changes to this project will be documented in this file.
 
-## [4.4.18] - 2026-11-25
-
-### 🛡️ Security (PR #10 — Gate B durable fixes)
-
-- **Fixed** cross-team private-key binding: a team could attach another team's SSH key to its own server by submitting a crafted key id in the add-server form. Keys are now validated against the creating team at validation and re-resolved server-side at submit.
-- **Added** SSH host-key pinning (TOFU) for every platform→server connection: first connect records the server's host key, later connects refuse a changed key, mismatches are audit-logged, and operators re-accept deliberately. A changed host key can no longer silently receive deploy commands.
-- **Fixed** Stripe webhook replay: a replayed validly-signed billing event re-executed subscription handlers. Events are now deduplicated (cache gate + durable `processed_stripe_events` ledger), webhook endpoints are rate-limited, and error bodies no longer echo exception details.
-- **Added** security headers on every response (config-driven CSP pre-seeded for the panel's own Sentry/Plausible/Pusher integrations, clickjacking protection, nosniff, referrer policy). `upgrade-insecure-requests` applies only in selling mode so plain-HTTP self-hosted installs keep working.
-- **Fixed** system-wide source publishing: only a root-team admin can publish a GitHub/GitLab app to every team; queue workers (permission webhooks) keep the operator's existing publications.
-
-### Operators
-
-- New migration: `host_key_fingerprint` on `server_settings`, and a new `processed_stripe_events` table — both created automatically on deploy.
-- 21 new security tests in `tests/Feature/Security/`.
-
 ## [unreleased]
 
 ### 🚀 Features
@@ -92,6 +77,7 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Update changelog
+- Update changelog
 
 ### 🧪 Testing
 
@@ -118,6 +104,7 @@ All notable changes to this project will be documented in this file.
 - Pseudonymize local developer path in test fixture
 - Exempt operator from pr-quality rejection
 - Remove coercive STRAWBERRY mandate from PR template
+- *(release)* 4.4.18 — security hardening release
 
 ### 🛡️ Security
 
