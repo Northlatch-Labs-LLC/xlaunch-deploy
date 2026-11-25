@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Actions\Stripe\UpdateSubscriptionQuantity;
 use App\Jobs\Machines\EnforceMachineLifecycleJob;
+use App\Models\ProcessedStripeEvent;
 use App\Models\Subscription;
 use App\Models\Team;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -32,6 +33,21 @@ class StripeProcessJob implements ShouldBeEncrypted, ShouldQueue
     public function handle(): void
     {
         try {
+            // Security (replay protection, durable half): the controller's cache gate
+            // can forget; this ledger row cannot. A unique event_id makes a redelivered
+            // or replayed event a no-op even across queue retries and restarts.
+            $eventId = data_get($this->event, 'id');
+            if ($eventId !== null) {
+                try {
+                    ProcessedStripeEvent::create([
+                        'event_id' => $eventId,
+                        'type' => (string) data_get($this->event, 'type'),
+                    ]);
+                } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+                    return; // Already processed: replay or redelivery. Do nothing.
+                }
+            }
+
             $excludedPlans = config('subscription.stripe_excluded_plans');
 
             $type = data_get($this->event, 'type');

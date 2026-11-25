@@ -1,0 +1,25 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('processed_stripe_events', function (Blueprint $table) {
+            $table->id();
+            // Stripe event ids (evt_...) are the idempotency key; the unique index
+            // makes a replayed or redelivered event harmless at the storage layer.
+            $table->string('event_id')->unique();
+            $table->string('type')->index();
+            $table->timestamp('processed_at')->useCurrent();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('processed_stripe_events');
+    }
+};

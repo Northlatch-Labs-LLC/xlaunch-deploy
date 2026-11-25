@@ -13,14 +13,18 @@ Route::middleware(['web', 'auth', 'throttle:30,1'])->group(function () {
     Route::get('/source/gitlab/redirect', [Gitlab::class, 'redirect']);
 });
 
-Route::post('/source/github/events', [Github::class, 'normal']);
-Route::post('/source/github/events/manual', [Github::class, 'manual']);
+// Unauthenticated provider webhooks: rate-limited (bounded probing/flood surface)
+// but generous — a busy repository can burst many events per minute.
+Route::middleware(['throttle:120,1'])->group(function () {
+    Route::post('/source/github/events', [Github::class, 'normal']);
+    Route::post('/source/github/events/manual', [Github::class, 'manual']);
 
-Route::post('/source/gitlab/events', [Gitlab::class, 'normal']);
-Route::post('/source/gitlab/events/manual', [Gitlab::class, 'manual']);
+    Route::post('/source/gitlab/events', [Gitlab::class, 'normal']);
+    Route::post('/source/gitlab/events/manual', [Gitlab::class, 'manual']);
 
-Route::post('/source/bitbucket/events/manual', [Bitbucket::class, 'manual']);
+    Route::post('/source/bitbucket/events/manual', [Bitbucket::class, 'manual']);
 
-Route::post('/source/gitea/events/manual', [Gitea::class, 'manual']);
+    Route::post('/source/gitea/events/manual', [Gitea::class, 'manual']);
 
-Route::post('/payments/stripe/events', [Stripe::class, 'events']);
+    Route::post('/payments/stripe/events', [Stripe::class, 'events']);
+});
