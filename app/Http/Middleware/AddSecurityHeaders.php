@@ -37,9 +37,11 @@ class AddSecurityHeaders
         $scriptExtra = trim((string) config('security.script_sources_extra'));
         $connectExtra = trim((string) config('security.connect_sources_extra'));
         $styleExtra = trim((string) config('security.style_sources_extra'));
+        $imgExtra = trim((string) config('security.img_sources_extra'));
 
         $scriptSrc = "'self' 'unsafe-inline'".($scriptExtra !== '' ? ' '.$scriptExtra : '');
         $styleSrc = "'self' 'unsafe-inline'".($styleExtra !== '' ? ' '.$styleExtra : '');
+        $imgSrc = "'self' data: blob:".($imgExtra !== '' ? ' '.$imgExtra : '');
 
         $connectSources = collect(explode(' ', $connectExtra))
             ->filter(fn ($source) => $source !== '')
@@ -58,7 +60,7 @@ class AddSecurityHeaders
             "default-src 'self'",
             "script-src $scriptSrc",
             "style-src $styleSrc",
-            "img-src 'self' data: blob:",
+            "img-src $imgSrc",
             "font-src 'self' data:",
             "connect-src $connectSrc",
             "frame-src 'self'",
