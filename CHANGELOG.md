@@ -78,6 +78,7 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Update changelog
+- Update changelog
 
 ### 🧪 Testing
 
@@ -105,6 +106,7 @@ All notable changes to this project will be documented in this file.
 - Exempt operator from pr-quality rejection
 - Remove coercive STRAWBERRY mandate from PR template
 - *(release)* 4.4.18 — security hardening release
+- *(ci)* Decommission OVH deploy paths
 
 ### 🛡️ Security
 
