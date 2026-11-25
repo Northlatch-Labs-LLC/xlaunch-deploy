@@ -84,10 +84,40 @@ class SshMultiplexingHelper
 
         $establishProcess = Process::run($establishCommand);
         if ($establishProcess->exitCode() !== 0) {
+            self::auditHostKeyMismatchIfPinned($server, $establishProcess->errorOutput());
+
             return false;
         }
 
         return true;
+    }
+
+    /**
+     * Security: when a pinned connection is refused and ssh's stderr names a host-key
+     * mismatch, the server's identity no longer matches the pin. Record it as a
+     * security-relevant audit event (error level). The pin stays in force — the next
+     * connection is refused again until an operator deliberately resets it
+     * (SshMultiplexingHelper::resetHostKeyPin after out-of-band verification).
+     */
+    public static function auditHostKeyMismatchIfPinned(Server $server, string $sshErrorOutput): void
+    {
+        $knownHostsFile = self::knownHostsFileFor($server);
+        if (! file_exists($knownHostsFile)) {
+            return; // No pin yet: ordinary first-connection failure, nothing to audit.
+        }
+
+        if (str_contains($sshErrorOutput, 'REMOTE HOST IDENTIFICATION HAS CHANGED')
+            || str_contains($sshErrorOutput, 'host key verification failed')) {
+            auditLog('server.host_key.mismatch', [
+                'server_uuid' => $server->uuid,
+                'pinned_fingerprint' => $server->settings->host_key_fingerprint,
+            ], 'error');
+
+            Log::error('SSH host key mismatch for pinned server; connection refused.', [
+                'server_uuid' => $server->uuid,
+                'server_ip' => $server->ip,
+            ]);
+        }
     }
 
     public static function removeMuxFile(Server $server): void
@@ -397,7 +427,7 @@ class SshMultiplexingHelper
     private static function getCommonSshOptions(Server $server, string $sshKeyLocation, int $connectionTimeout, int $serverInterval, bool $isScp = false): string
     {
         $options = "-i {$sshKeyLocation} "
-            .'-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null '
+            .self::hostKeyVerificationOptions($server)
             .'-o PasswordAuthentication=no '
             ."-o ConnectTimeout=$connectionTimeout "
             ."-o ServerAliveInterval=$serverInterval "
@@ -409,5 +439,91 @@ class SshMultiplexingHelper
         }
 
         return $options.'-p '.escapeshellarg((string) $server->port).' ';
+    }
+
+    /**
+     * Host-key verification for platform→server SSH (TOFU pinning).
+     *
+     * The first connection records the server's host key in a per-server known_hosts
+     * file via ssh's accept-new behaviour. Every later connection is checked against
+     * that pin: a changed key makes ssh refuse the connection. Removing the pin file
+     * returns the next connection to accept-new — that removal is the documented,
+     * deliberate re-acceptance procedure (resetHostKeyPin), never a silent fallback.
+     */
+    public static function hostKeyVerificationOptions(Server $server): string
+    {
+        $knownHostsFile = self::knownHostsFileFor($server);
+
+        if (! file_exists($knownHostsFile)) {
+            @mkdir(dirname($knownHostsFile), 0700, true);
+
+            return '-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile='.escapeshellarg($knownHostsFile).' ';
+        }
+
+        return '-o StrictHostKeyChecking=yes -o UserKnownHostsFile='.escapeshellarg($knownHostsFile).' ';
+    }
+
+    public static function knownHostsFileFor(Server $server): string
+    {
+        return Storage::disk('ssh-keys')->path("known_hosts@{$server->uuid}");
+    }
+
+    /**
+     * Record (or refresh) the SHA-256 fingerprint of a server's pinned host key into
+     * server_settings, so the pin is queryable without parsing the known_hosts file.
+     * Returns the fingerprint, or null when no pin exists yet.
+     */
+    public static function recordHostKeyFingerprint(Server $server): ?string
+    {
+        $fingerprint = self::knownHostsFingerprint($server);
+        if ($fingerprint === null) {
+            return null;
+        }
+
+        $server->settings->host_key_fingerprint = $fingerprint;
+        $server->settings->save();
+
+        return $fingerprint;
+    }
+
+    /**
+     * Clear the pin and its fingerprint. The next connection runs in accept-new mode
+     * again; operators call this deliberately after verifying a host-key change
+     * out-of-band (same host rebuilt, etc.).
+     */
+    public static function resetHostKeyPin(Server $server): void
+    {
+        $knownHostsFile = self::knownHostsFileFor($server);
+        if (file_exists($knownHostsFile)) {
+            @unlink($knownHostsFile);
+        }
+
+        $server->settings->host_key_fingerprint = null;
+        $server->settings->save();
+    }
+
+    public static function knownHostsFingerprint(Server $server): ?string
+    {
+        $knownHostsFile = self::knownHostsFileFor($server);
+        if (! file_exists($knownHostsFile)) {
+            return null;
+        }
+
+        $listing = Process::run(['ssh-keygen', '-lf', $knownHostsFile]);
+
+        if ($listing->exitCode() !== 0) {
+            Log::warning('Could not list pinned SSH host key', [
+                'server_uuid' => $server->uuid,
+            ]);
+
+            return null;
+        }
+
+        // ssh-keygen -l prints: "2048 SHA256:... host (ED25519)".
+        if (preg_match('/(SHA256:[A-Za-z0-9+\/=]+)/', $listing->output(), $matches) !== 1) {
+            return null;
+        }
+
+        return $matches[1];
     }
 }

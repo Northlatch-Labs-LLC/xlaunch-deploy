@@ -66,6 +66,7 @@ class ServerSetting extends Model
         'is_jump_server',
         'is_build_server',
         'is_reachable',
+        'host_key_fingerprint',
         'is_usable',
         'wildcard_domain',
         'is_cloudflare_tunnel',

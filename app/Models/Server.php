@@ -9,6 +9,7 @@ use App\Actions\Server\StartSentinel;
 use App\Actions\Server\ValidatePrerequisites;
 use App\Enums\ProxyTypes;
 use App\Events\ServerReachabilityChanged;
+use App\Helpers\SshMultiplexingHelper;
 use App\Helpers\SslHelper;
 use App\Jobs\CheckAndStartSentinelJob;
 use App\Jobs\CheckTraefikVersionForServerJob;
@@ -216,6 +217,13 @@ class Server extends BaseModel
             });
             $server->settings()->delete();
             $server->sslCertificates()->delete();
+
+            // Security: drop the server's pinned SSH host key with the server, so a
+            // recycled uuid/ip never inherits a stale identity pin.
+            $knownHostsFile = SshMultiplexingHelper::knownHostsFileFor($server);
+            if (file_exists($knownHostsFile)) {
+                @unlink($knownHostsFile);
+            }
         });
 
         static::updated(function () {
