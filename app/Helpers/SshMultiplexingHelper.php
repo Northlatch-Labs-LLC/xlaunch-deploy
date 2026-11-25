@@ -106,8 +106,9 @@ class SshMultiplexingHelper
             return; // No pin yet: ordinary first-connection failure, nothing to audit.
         }
 
-        if (str_contains($sshErrorOutput, 'REMOTE HOST IDENTIFICATION HAS CHANGED')
-            || str_contains($sshErrorOutput, 'host key verification failed')) {
+        $normalized = strtolower($sshErrorOutput);
+        if (str_contains($normalized, 'remote host identification has changed')
+            || str_contains($normalized, 'host key verification failed')) {
             auditLog('server.host_key.mismatch', [
                 'server_uuid' => $server->uuid,
                 'pinned_fingerprint' => $server->settings->host_key_fingerprint,
@@ -298,6 +299,9 @@ class SshMultiplexingHelper
         if (data_get($server, 'settings.is_cloudflare_tunnel')) {
             $healthCommand .= '-o ProxyCommand="cloudflared access ssh --hostname %h" ';
         }
+        // The health probe may open a fresh connection when the mux socket is stale;
+        // it must carry the same host-key pin as every other platform→server path.
+        $healthCommand .= self::hostKeyVerificationOptions($server);
         $healthCommand .= self::escapedUserAtHost($server)." 'echo \"health_check_ok\"'";
 
         $process = Process::run($healthCommand);

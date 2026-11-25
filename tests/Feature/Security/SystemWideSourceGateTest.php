@@ -96,3 +96,42 @@ it('downgrades a system-wide upgrade attempt on update by a regular member', fun
 
     expect($app->refresh()->is_system_wide)->toBeFalse();
 });
+
+it('keeps the operator grant when the permission job saves with no session', function () {
+    $app = GithubApp::create([
+        'name' => 'operator-published-2',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'team_id' => $this->team->id,
+        'is_system_wide' => false,
+    ]);
+
+    // Simulate the queue worker: no authenticated user at all.
+    auth()->logout();
+    session()->forget('currentTeam');
+
+    $app->is_system_wide = true;
+    $app->save();
+
+    expect($app->refresh()->is_system_wide)->toBeTrue();
+});
+
+it('keeps an already-system-wide app when a regular member merely saves it', function () {
+    // Transition false→true is gated; keeping true→true by a non-admin writer must
+    // not silently unpublish the operator's app either (it was already public).
+    $app = GithubApp::create([
+        'name' => 'already-wide',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'team_id' => $this->team->id,
+        'is_system_wide' => true,
+    ]);
+
+    $this->actingAs($this->member);
+    session(['currentTeam' => $this->team]);
+
+    $app->name = 'already-wide-renamed';
+    $app->save();
+
+    expect($app->refresh()->is_system_wide)->toBeTrue();
+});

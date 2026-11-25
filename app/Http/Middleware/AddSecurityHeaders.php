@@ -69,7 +69,9 @@ class AddSecurityHeaders
             "frame-ancestors 'self'",
             "base-uri 'self'",
             "form-action 'self'",
-            'upgrade-insecure-requests',
+            // TLS-only for the selling surface; OFF for plain-HTTP self-hosted installs
+            // where upgrading every subresource to https would break the console.
+            ...(isCloud() ? ['upgrade-insecure-requests'] : []),
         ]);
     }
 }

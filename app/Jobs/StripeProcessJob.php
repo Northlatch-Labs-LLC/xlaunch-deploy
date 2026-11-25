@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Stripe\Exception\InvalidRequestException;
 use Stripe\StripeClient;
@@ -43,6 +44,40 @@ class StripeProcessJob implements ShouldBeEncrypted, ShouldQueue
                 return; // Already processed successfully: replay or redelivery.
             }
 
+            // Concurrency guard: two simultaneous executions of the same event (queue
+            // duplicate + redelivery) must not both run the handlers. The lock closes
+            // the double-notification / double-refund race the exists() pre-check
+            // cannot see; the ledger row remains the durable replay guard.
+            $lock = null;
+            $lockAcquired = true;
+            if ($eventId !== null) {
+                $lock = Cache::lock('stripe:event:'.$eventId, 300);
+                $lockAcquired = $lock->get();
+            }
+
+            if (! $lockAcquired) {
+                return; // A concurrent execution owns this event; it will mark the ledger.
+            }
+
+            try {
+                $this->processEvent($eventId);
+            } finally {
+                if ($lockAcquired && $lock !== null) {
+                    $lock->release();
+                }
+            }
+        } catch (\Exception $e) {
+            send_internal_notification('StripeProcessJob error: '.$e->getMessage());
+
+            // The webhook controller already answered 200, so redelivery never comes from Stripe;
+            // rethrowing is what makes $tries fire and a half-done branch finish on a later run.
+            throw $e;
+        }
+    }
+
+    private function processEvent(?string $eventId): void
+    {
+        try {
             $excludedPlans = config('subscription.stripe_excluded_plans');
 
             $type = data_get($this->event, 'type');
@@ -227,7 +262,9 @@ class StripeProcessJob implements ShouldBeEncrypted, ShouldQueue
                     if ($subscription->stripe_invoice_paid) {
                         // send_internal_notification('payment_intent.payment_failed but invoice is active for customer: '.$customerId);
 
-                        return;
+                        // break (not return) so the ledger still marks this event processed:
+                        // this branch is read-only, and a return would leave it dedup-uncovered.
+                        break;
                     }
                     // send_internal_notification('Subscription payment failed for customer: '.$customerId);
                     break;
@@ -407,13 +444,14 @@ class StripeProcessJob implements ShouldBeEncrypted, ShouldQueue
                     throw new \RuntimeException("Unhandled event type: {$type}");
             }
 
-            // Security: mark processed only after the branch finished without throwing,
-            // so a failed run retries the work instead of being skipped as a duplicate.
+            // Security: mark processed once the branch ran to completion. Branches that
+            // decline to act (break without changes) still reach this mark — they are
+            // read-only, so marking them processed keeps dedup coverage total.
             if ($eventId !== null) {
                 ProcessedStripeEvent::firstOrCreate([
                     'event_id' => $eventId,
                 ], [
-                    'type' => (string) $type,
+                    'type' => (string) data_get($this->event, 'type'),
                 ]);
             }
         } catch (\Exception $e) {

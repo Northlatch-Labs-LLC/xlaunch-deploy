@@ -31,10 +31,10 @@ beforeEach(function () {
     $this->teamB->members()->attach($this->userB->id, ['role' => 'owner']);
 
     // Team B's credential: the resource team A must never be able to bind.
-    $this->foreignKey = PrivateKey::query()->create([
+    // PrivateKey::saving validates key material, so use the house factory fixture.
+    $this->foreignKey = PrivateKey::factory()->create([
         'team_id' => $this->teamB->id,
         'name' => 'team-b-key',
-        'private_key' => "-----BEGIN OPENSSH PRIVATE KEY-----\ntest\n-----END OPENSSH PRIVATE KEY-----\n",
         'is_git_related' => false,
     ]);
 
@@ -57,10 +57,9 @@ it('rejects binding another team private key via validation', function () {
 });
 
 it('accepts a key owned by the acting team', function () {
-    $ownKey = PrivateKey::query()->create([
+    $ownKey = PrivateKey::factory()->create([
         'team_id' => $this->teamA->id,
         'name' => 'team-a-key',
-        'private_key' => "-----BEGIN OPENSSH PRIVATE KEY-----\ntest\n-----END OPENSSH PRIVATE KEY-----\n",
         'is_git_related' => false,
     ]);
 

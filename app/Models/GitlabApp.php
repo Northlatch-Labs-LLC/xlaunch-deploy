@@ -97,11 +97,19 @@ class GitlabApp extends BaseModel
     protected static function booted(): void
     {
         // Security: publishing a source app to every team is an operator-level act.
-        // Only a root-team admin may set is_system_wide; any other writer is
-        // silently downgraded to false. This holds regardless of the path
-        // (Livewire create/change/instantSave or the API).
+        // An authenticated writer who is not a root-team admin may not set (or keep,
+        // on transition false→true) is_system_wide. Unauthenticated writers (queue
+        // workers, console, webhooks) are trusted system context and are left alone:
+        // downgrading them would strip visibility the operator granted.
         static::saving(function (GitlabApp $gitlabApp) {
-            if ($gitlabApp->is_system_wide && ! auth()->user()?->canAccessSystemResources()) {
+            $user = auth()->user();
+
+            $wasSystemWide = (bool) $gitlabApp->getOriginal('is_system_wide', false);
+
+            if ($user !== null
+                && $gitlabApp->is_system_wide
+                && ! $wasSystemWide
+                && ! $user->canAccessSystemResources()) {
                 $gitlabApp->is_system_wide = false;
             }
         });

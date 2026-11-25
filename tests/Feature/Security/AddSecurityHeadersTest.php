@@ -5,11 +5,14 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 test('security headers middleware sets the full baseline', function () {
+    // Selling mode (cloud): upgrades insecure requests; self-hosted plain-HTTP stays off.
+    config(['constants.xlaunch.self_hosted' => false]);
     config([
         'security.script_sources_extra' => 'https://js.sentry-cdn.com https://analytics.projectxprotocol.dev',
         'security.connect_sources_extra' => 'https://analytics.projectxprotocol.dev https://*.ingest.sentry.io',
         'security.style_sources_extra' => '',
         'security.pusher_ws_host' => 'pusher.example.test',
+        'security.img_sources_extra' => 'https://www.vultr.com',
     ]);
 
     $middleware = new AddSecurityHeaders;
