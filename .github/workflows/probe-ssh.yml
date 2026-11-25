@@ -1,21 +1,14 @@
-name: Probe SSH from runner
+# RETIRED 2026-11-25: this workflow probed/deployed to the OVH host
+# (ns5037844.ip-51-161-112.net), which was decommissioned when production
+# moved to the slvdev tailnet box. The arbitrary-cmd dispatch surface and
+# the dead-host secret go with it. If a probe target is ever needed again,
+# write it against the new host with a scoped command allowlist.
+name: Probe SSH (retired)
 on:
   workflow_dispatch:
-    inputs:
-      cmd:
-        description: "Command to run on the host"
-        required: false
-        default: "echo ok"
-permissions:
-  contents: read
 jobs:
-  probe:
+  retired:
     runs-on: ubuntu-24.04
     steps:
-      - name: SSH and report
-        run: |
-          mkdir -p ~/.ssh
-          printf "%s" "${{ secrets.OVH_SSH_PRIVATE_KEY }}" | base64 -d > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H ns5037844.ip-51-161-112.net >> ~/.ssh/known_hosts 2>/dev/null
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o ConnectTimeout=10 ubuntu@ns5037844.ip-51-161-112.net "${{ inputs.cmd }}"
+      - name: This workflow is retired
+        run: echo "OVH host decommissioned 2026-11-25. See git history for the old workflow."
