@@ -26,6 +26,11 @@ All notable changes to this project will be documented in this file.
 - Untrack environment files, add placeholder templates
 - Stop tracking .env.dusk.ci (PR #1 missed it; populated 8-char DB_PASSWORD, CI-local dummy per estate audit)
 - Unify northlatch upstream with reconciled line (security env-untrack, v5 deferral, CI gates)
+- Resolve ByIp private key inside current team at submit
+- TOFU-pin SSH host keys on platform-to-server connections
+- Stripe webhook idempotency ledger, throttle, generic errors
+- Gate is_system_wide to root-team admins at model layer
+- Review fixes — CSP img-src for provider logos, transfer test authority
 
 ### 📚 Documentation
 
@@ -71,6 +76,7 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Update changelog
+- Update changelog
 
 ### 🧪 Testing
 
@@ -97,6 +103,11 @@ All notable changes to this project will be documented in this file.
 - Pseudonymize local developer path in test fixture
 - Exempt operator from pr-quality rejection
 - Remove coercive STRAWBERRY mandate from PR template
+
+### 🛡️ Security
+
+- Baseline security-headers middleware with config-driven CSP
+- Empirical-review repairs — run suite to green
 
 ## [1.0.0] - 2026-09-23
 
