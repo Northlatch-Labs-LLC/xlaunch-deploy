@@ -2,6 +2,7 @@
 
 namespace App\Actions\Server;
 
+use App\Helpers\SshMultiplexingHelper;
 use App\Models\Server;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -72,6 +73,18 @@ class ValidateServer
             ]);
             throw new \Exception($this->error);
         }
+
+        // Security (TOFU pinning): a successful first connection has recorded the
+        // server's host key in its per-server known_hosts file (accept-new). Persist
+        // the pin's fingerprint so the operator can see and verify it.
+        $pinnedFingerprint = SshMultiplexingHelper::recordHostKeyFingerprint($server);
+        if ($pinnedFingerprint !== null) {
+            auditLog('server.host_key.pinned', [
+                'server_uuid' => $server->uuid,
+                'fingerprint' => $pinnedFingerprint,
+            ]);
+        }
+
         $this->supported_os_type = $server->validateOS();
         if (! $this->supported_os_type) {
             $this->error = 'Server OS type is not supported. Please install Docker manually before continuing: <a target="_blank" class="text-black underline dark:text-white" href="https://docs.docker.com/engine/install/#server">documentation</a>.';

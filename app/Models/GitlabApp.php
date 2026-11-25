@@ -96,6 +96,24 @@ class GitlabApp extends BaseModel
 
     protected static function booted(): void
     {
+        // Security: publishing a source app to every team is an operator-level act.
+        // An authenticated writer who is not a root-team admin may not set (or keep,
+        // on transition false→true) is_system_wide. Unauthenticated writers (queue
+        // workers, console, webhooks) are trusted system context and are left alone:
+        // downgrading them would strip visibility the operator granted.
+        static::saving(function (GitlabApp $gitlabApp) {
+            $user = auth()->user();
+
+            $wasSystemWide = (bool) $gitlabApp->getOriginal('is_system_wide', false);
+
+            if ($user !== null
+                && $gitlabApp->is_system_wide
+                && ! $wasSystemWide
+                && ! $user->canAccessSystemResources()) {
+                $gitlabApp->is_system_wide = false;
+            }
+        });
+
         static::deleting(function (GitlabApp $gitlabApp) {
             if ($gitlabApp->applications()->count() > 0) {
                 throw new \RuntimeException('This source is being used by an application. Please delete all applications first.');

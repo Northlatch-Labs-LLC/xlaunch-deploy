@@ -49,6 +49,25 @@ class GithubApp extends BaseModel
 
     protected static function booted(): void
     {
+        // Security: publishing a source app to every team is an operator-level act.
+        // An authenticated writer who is not a root-team admin may not set (or keep,
+        // on transition false→true) is_system_wide. Unauthenticated writers (queue
+        // workers, console, webhooks — e.g. GithubAppPermissionJob persisting the
+        // permissions the operator's app accepted) are trusted system context and are
+        // left alone: downgrading them would strip visibility the operator granted.
+        static::saving(function (GithubApp $github_app) {
+            $user = auth()->user();
+
+            $wasSystemWide = (bool) $github_app->getOriginal('is_system_wide', false);
+
+            if ($user !== null
+                && $github_app->is_system_wide
+                && ! $wasSystemWide
+                && ! $user->canAccessSystemResources()) {
+                $github_app->is_system_wide = false;
+            }
+        });
+
         static::deleting(function (GithubApp $github_app) {
             $applications_count = Application::where('source_id', $github_app->id)->count();
             if ($applications_count > 0) {

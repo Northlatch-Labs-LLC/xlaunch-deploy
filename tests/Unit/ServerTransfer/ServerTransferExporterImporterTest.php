@@ -23,6 +23,7 @@ use App\Models\StandaloneDocker;
 use App\Models\StandalonePostgresql;
 use App\Models\Tag;
 use App\Models\Team;
+use App\Models\User;
 use App\Services\ServerTransfer\ServerTransferBundle;
 use App\Services\ServerTransfer\ServerTransferExporter;
 use App\Services\ServerTransfer\ServerTransferImporter;
@@ -35,6 +36,14 @@ uses(TestCase::class, RefreshDatabase::class);
 
 beforeEach(function () {
     InstanceSettings::forceCreate(['id' => 0, 'is_api_enabled' => true, 'fqdn' => 'https://xlaunch-a.test']);
+
+    // The is_system_wide saving hook (Gate B) downgrades the flag unless the acting
+    // user is a root-team admin. These fixtures create system-wide apps deliberately,
+    // so act as that authority for the whole file.
+    $rootTeam = Team::unguarded(fn () => Team::query()->create(['id' => 0, 'name' => 'root']));
+    $rootAdmin = User::factory()->create();
+    $rootTeam->members()->attach($rootAdmin->id, ['role' => 'owner']);
+    $this->actingAs($rootAdmin);
 
     $this->team = Team::factory()->create();
     $this->privateKey = PrivateKey::factory()->create(['team_id' => $this->team->id, 'name' => 'transfer-key']);
