@@ -49,6 +49,16 @@ class GithubApp extends BaseModel
 
     protected static function booted(): void
     {
+        // Security: publishing a source app to every team is an operator-level act.
+        // Only a root-team admin may set is_system_wide; any other writer is
+        // silently downgraded to false. This holds regardless of the path
+        // (Livewire create/change/instantSave or the API).
+        static::saving(function (GithubApp $github_app) {
+            if ($github_app->is_system_wide && ! auth()->user()?->canAccessSystemResources()) {
+                $github_app->is_system_wide = false;
+            }
+        });
+
         static::deleting(function (GithubApp $github_app) {
             $applications_count = Application::where('source_id', $github_app->id)->count();
             if ($applications_count > 0) {

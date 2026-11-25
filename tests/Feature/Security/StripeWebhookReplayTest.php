@@ -78,7 +78,8 @@ it('suppresses a replayed validly signed webhook', function () {
     Queue::assertPushed(StripeProcessJob::class, 1);
 });
 
-it('deduplicates at the durable ledger inside the job', function () {
+it('deduplicates at the durable ledger only after successful processing', function () {
+    // Seed a ledger row as if this event was already processed successfully.
     ProcessedStripeEvent::create(['event_id' => 'evt_ledger', 'type' => 'invoice.paid']);
 
     $job = new StripeProcessJob([
@@ -87,8 +88,28 @@ it('deduplicates at the durable ledger inside the job', function () {
         'data' => ['object' => []],
     ]);
 
-    // Must not throw and must not create a second ledger row.
+    // Must return early as a no-op (not re-execute handlers, not duplicate the row).
     $job->handle();
 
     expect(ProcessedStripeEvent::where('event_id', 'evt_ledger')->count())->toBe(1);
+});
+
+it('does not mark an event processed when its branch throws', function () {
+    // 'customer.subscription.deleted' with no matching team throws inside the branch.
+    $job = new StripeProcessJob([
+        'id' => 'evt_throws',
+        'type' => 'customer.subscription.deleted',
+        'data' => ['object' => ['id' => 'sub_missing']],
+    ]);
+
+    try {
+        $job->handle();
+        $this->fail('Expected the unhandled-branch exception');
+    } catch (\RuntimeException $e) {
+        // expected
+    }
+
+    // No ledger row: a retry (or a redelivery after the cache gate expired) will
+    // re-run the branch instead of being skipped as already-processed.
+    expect(ProcessedStripeEvent::where('event_id', 'evt_throws')->count())->toBe(0);
 });

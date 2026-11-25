@@ -34,18 +34,13 @@ class StripeProcessJob implements ShouldBeEncrypted, ShouldQueue
     {
         try {
             // Security (replay protection, durable half): the controller's cache gate
-            // can forget; this ledger row cannot. A unique event_id makes a redelivered
-            // or replayed event a no-op even across queue retries and restarts.
+            // can forget; this ledger row cannot. The row is written AFTER a branch
+            // completes — this job rethrows on failure so $tries can finish half-done
+            // work on a later run, so marking before processing would make the retry
+            // silently skip it. A replay/redelivery whose row already exists is a no-op.
             $eventId = data_get($this->event, 'id');
-            if ($eventId !== null) {
-                try {
-                    ProcessedStripeEvent::create([
-                        'event_id' => $eventId,
-                        'type' => (string) data_get($this->event, 'type'),
-                    ]);
-                } catch (\Illuminate\Database\UniqueConstraintViolationException) {
-                    return; // Already processed: replay or redelivery. Do nothing.
-                }
+            if ($eventId !== null && ProcessedStripeEvent::where('event_id', $eventId)->exists()) {
+                return; // Already processed successfully: replay or redelivery.
             }
 
             $excludedPlans = config('subscription.stripe_excluded_plans');
@@ -410,6 +405,16 @@ class StripeProcessJob implements ShouldBeEncrypted, ShouldQueue
                     break;
                 default:
                     throw new \RuntimeException("Unhandled event type: {$type}");
+            }
+
+            // Security: mark processed only after the branch finished without throwing,
+            // so a failed run retries the work instead of being skipped as a duplicate.
+            if ($eventId !== null) {
+                ProcessedStripeEvent::firstOrCreate([
+                    'event_id' => $eventId,
+                ], [
+                    'type' => (string) $type,
+                ]);
             }
         } catch (\Exception $e) {
             send_internal_notification('StripeProcessJob error: '.$e->getMessage());

@@ -96,6 +96,16 @@ class GitlabApp extends BaseModel
 
     protected static function booted(): void
     {
+        // Security: publishing a source app to every team is an operator-level act.
+        // Only a root-team admin may set is_system_wide; any other writer is
+        // silently downgraded to false. This holds regardless of the path
+        // (Livewire create/change/instantSave or the API).
+        static::saving(function (GitlabApp $gitlabApp) {
+            if ($gitlabApp->is_system_wide && ! auth()->user()?->canAccessSystemResources()) {
+                $gitlabApp->is_system_wide = false;
+            }
+        });
+
         static::deleting(function (GitlabApp $gitlabApp) {
             if ($gitlabApp->applications()->count() > 0) {
                 throw new \RuntimeException('This source is being used by an application. Please delete all applications first.');
