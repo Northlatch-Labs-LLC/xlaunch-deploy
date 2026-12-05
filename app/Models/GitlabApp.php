@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Validation\ValidationException;
 
 class GitlabApp extends BaseModel
 {
@@ -97,20 +98,23 @@ class GitlabApp extends BaseModel
     protected static function booted(): void
     {
         // Security: publishing a source app to every team is an operator-level act.
-        // An authenticated writer who is not a root-team admin may not set (or keep,
-        // on transition false→true) is_system_wide. Unauthenticated writers (queue
-        // workers, console, webhooks) are trusted system context and are left alone:
-        // downgrading them would strip visibility the operator granted.
+        // A writer who is not a root-team admin may not set (or keep, on transition
+        // false→true) is_system_wide: the write is REJECTED, not silently downgraded.
+        // The writer is resolved across the web session and (for API calls) the
+        // sanctum token guard; a write with no resolvable writer is not trusted
+        // either — system-wide grants must come from an authenticated instance
+        // admin. Routine saves that never touch is_system_wide pass through untouched.
         static::saving(function (GitlabApp $gitlabApp) {
-            $user = auth()->user();
-
             $wasSystemWide = (bool) $gitlabApp->getOriginal('is_system_wide', false);
 
-            if ($user !== null
-                && $gitlabApp->is_system_wide
-                && ! $wasSystemWide
-                && ! $user->canAccessSystemResources()) {
-                $gitlabApp->is_system_wide = false;
+            if ($gitlabApp->is_system_wide && ! $wasSystemWide) {
+                $user = auth()->user() ?? request()?->user('sanctum');
+
+                if ($user === null || ! $user->canAccessSystemResources()) {
+                    throw ValidationException::withMessages([
+                        'is_system_wide' => 'Only instance administrators can make a source system-wide.',
+                    ]);
+                }
             }
         });
 

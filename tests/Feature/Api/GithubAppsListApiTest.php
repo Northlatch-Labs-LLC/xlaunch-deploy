@@ -163,7 +163,9 @@ describe('GET /api/v1/github-apps', function () {
     });
 
     test('returns system-wide github apps', function () {
-        // Create a system-wide GitHub app
+        // Create a system-wide GitHub app. Publishing is an operator-level act
+        // (see GithubApp saving hook), so the fixture is created as a root admin.
+        $this->actingAs(systemWideSourceOperator());
         $systemApp = GithubApp::create([
             'name' => 'System GitHub App',
             'api_url' => 'https://api.github.com',
@@ -177,6 +179,7 @@ describe('GET /api/v1/github-apps', function () {
             'team_id' => $this->team->id,
             'is_system_wide' => true,
         ]);
+        auth()->logout();
 
         // Create another team and user
         $otherTeam = Team::factory()->create();
@@ -204,6 +207,9 @@ describe('GET /api/v1/github-apps', function () {
             'private_key' => validGithubAppsApiPrivateKey(),
             'team_id' => $otherTeam->id,
         ]);
+        // Publishing is an operator-level act (see GithubApp saving hook), so the
+        // fixture is created as a root admin.
+        $this->actingAs(systemWideSourceOperator());
         GithubApp::create([
             'name' => 'Foreign System GitHub App',
             'api_url' => 'https://api.github.com',
@@ -217,6 +223,7 @@ describe('GET /api/v1/github-apps', function () {
             'team_id' => $otherTeam->id,
             'is_system_wide' => true,
         ]);
+        auth()->logout();
 
         $sensitiveToken = createGithubAppsApiToken($this, ['read', 'read:sensitive']);
 

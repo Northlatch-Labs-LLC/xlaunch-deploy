@@ -3,7 +3,6 @@
 use App\Models\Application;
 use App\Models\Environment;
 use App\Models\GithubApp;
-use App\Models\InstanceSettings;
 use App\Models\PrivateKey;
 use App\Models\Project;
 use App\Models\Server;
@@ -262,6 +261,9 @@ describe('other application creation endpoints use_build_secrets', function () {
             'private_key' => buildSecretsGithubPrivateKey(),
             'team_id' => $ownerTeam->id,
         ]);
+        // Publishing is an operator-level act (see GithubApp saving hook), so the
+        // fixture is created as a root admin.
+        $this->actingAs(systemWideSourceOperator());
         $githubApp = GithubApp::create([
             'name' => 'System-wide GitHub App',
             'api_url' => 'https://api.github.com',
@@ -276,6 +278,7 @@ describe('other application creation endpoints use_build_secrets', function () {
             'is_system_wide' => true,
             'is_public' => false,
         ]);
+        auth()->logout();
 
         Http::fake([
             'https://api.github.com/zen' => Http::response('Keep it logically awesome.', 200, [

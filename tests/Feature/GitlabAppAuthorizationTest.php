@@ -54,6 +54,15 @@ describe('GitLab App authorization', function () {
 
     test('unrelated users cannot inspect system-wide source secrets in the component payload', function () {
         $otherTeam = Team::factory()->create();
+        // Only a root-team admin may publish a source system-wide (see GithubApp/GitlabApp saving hook).
+        Team::unguarded(fn () => Team::query()->create([
+            'id' => 0,
+            'name' => 'root',
+        ]));
+        $rootAdmin = User::factory()->create();
+        Team::find(0)->members()->attach($rootAdmin->id, ['role' => 'owner']);
+
+        $this->actingAs($rootAdmin);
         $systemWideSource = GitlabApp::create([
             'name' => 'Shared GitLab',
             'api_url' => 'https://gitlab.example.com/api/v4',
@@ -97,8 +106,33 @@ describe('GitLab App authorization', function () {
         expect($this->gitlabApp->refresh()->is_system_wide)->toBeFalse();
     });
 
-    test('team owner can update a gitlab app via instantSave', function () {
+    test('team owner cannot publish a gitlab app system-wide via instantSave', function () {
         $this->actingAs($this->owner);
+        session(['currentTeam' => $this->team]);
+
+        // Publishing to every team is an operator-level act: non-root writers are
+        // rejected (error dispatched), and the app stays team-scoped.
+        Livewire::withQueryParams(['gitlab_app_uuid' => $this->gitlabApp->uuid])
+            ->test(Change::class)
+            ->set('isSystemWide', true)
+            ->call('instantSave')
+            ->assertDispatched('error');
+
+        expect($this->gitlabApp->refresh()->is_system_wide)->toBeFalse();
+    });
+
+    test('root team admin can publish a gitlab app system-wide via instantSave', function () {
+        // Root team (id 0) admin = the operator authority for system-wide resources.
+        // The Change component's update policy also requires admin of the owning team.
+        Team::unguarded(fn () => Team::query()->create([
+            'id' => 0,
+            'name' => 'root',
+        ]));
+        $rootAdmin = User::factory()->create();
+        Team::find(0)->members()->attach($rootAdmin->id, ['role' => 'owner']);
+        $this->team->members()->attach($rootAdmin->id, ['role' => 'owner']);
+
+        $this->actingAs($rootAdmin);
         session(['currentTeam' => $this->team]);
 
         Livewire::withQueryParams(['gitlab_app_uuid' => $this->gitlabApp->uuid])
@@ -118,7 +152,6 @@ describe('GitLab App authorization', function () {
             ->test(Change::class)
             ->set('htmlUrl', $url)
             ->set('apiUrl', $url.'/api/v4')
-            ->set('isSystemWide', true)
             ->call('instantSave')
             ->assertDispatched('success');
 
@@ -126,7 +159,7 @@ describe('GitLab App authorization', function () {
 
         expect($this->gitlabApp->html_url)->toBe('https://gitlab.example.com')
             ->and($this->gitlabApp->api_url)->toBe('https://gitlab.example.com/api/v4')
-            ->and($this->gitlabApp->is_system_wide)->toBeTrue();
+            ->and($this->gitlabApp->is_system_wide)->toBeFalse();
     })->with([
         'private address' => 'http://10.0.0.1',
         'loopback address' => 'http://127.0.0.1',

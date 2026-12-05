@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class GithubApp extends BaseModel
 {
@@ -50,21 +51,24 @@ class GithubApp extends BaseModel
     protected static function booted(): void
     {
         // Security: publishing a source app to every team is an operator-level act.
-        // An authenticated writer who is not a root-team admin may not set (or keep,
-        // on transition false→true) is_system_wide. Unauthenticated writers (queue
-        // workers, console, webhooks — e.g. GithubAppPermissionJob persisting the
-        // permissions the operator's app accepted) are trusted system context and are
-        // left alone: downgrading them would strip visibility the operator granted.
+        // A writer who is not a root-team admin may not set (or keep, on transition
+        // false→true) is_system_wide: the write is REJECTED, not silently downgraded.
+        // The writer is resolved across the web session and (for API calls) the
+        // sanctum token guard; a write with no resolvable writer is not trusted
+        // either — system-wide grants must come from an authenticated instance
+        // admin. Routine saves that never touch is_system_wide (e.g.
+        // GithubAppPermissionJob persisting permissions) pass through untouched.
         static::saving(function (GithubApp $github_app) {
-            $user = auth()->user();
-
             $wasSystemWide = (bool) $github_app->getOriginal('is_system_wide', false);
 
-            if ($user !== null
-                && $github_app->is_system_wide
-                && ! $wasSystemWide
-                && ! $user->canAccessSystemResources()) {
-                $github_app->is_system_wide = false;
+            if ($github_app->is_system_wide && ! $wasSystemWide) {
+                $user = auth()->user() ?? request()?->user('sanctum');
+
+                if ($user === null || ! $user->canAccessSystemResources()) {
+                    throw ValidationException::withMessages([
+                        'is_system_wide' => 'Only instance administrators can make a source system-wide.',
+                    ]);
+                }
             }
         });
 
