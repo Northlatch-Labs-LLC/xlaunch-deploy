@@ -13,6 +13,10 @@ All notable changes to this project will be documented in this file.
 - Remove environment gate, fix StrictHostKeyChecking typo in deploy-ovh.yml
 - *(xlaunch)* Three app defects flagged by triage — domains filter, is_literal cast, sentinel gate (I3)
 - *(build)* Pin serversideup base image by digest
+- *(security)* Reject cross-tenant is_system_wide writes on sources (Sentinel scan #1 finding #70)
+- *(security)* Enforce active subscription on livewire write components (Sentinel scan #1 finding #56)
+- *(security)* Verify update-chain artifacts before execution (Sentinel scan #1 finding #69)
+- *(livewire)* Scope subscription write-gate to livewire update requests; reconcile affected suites (Sentinel scan #1 follow-through)
 
 ### 💼 Other
 
@@ -79,6 +83,7 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Update changelog
+- Update changelog
 
 ### 🧪 Testing
 
@@ -107,6 +112,7 @@ All notable changes to this project will be documented in this file.
 - Remove coercive STRAWBERRY mandate from PR template
 - *(release)* 4.4.18 — security hardening release
 - *(ci)* Decommission OVH deploy paths
+- *(pest)* Generate a per-run APP_KEY so the red gate measures the real suite (Sentinel scan #1 follow-through)
 
 ### 🛡️ Security
 
