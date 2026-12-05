@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Actions\Server\UpdateXlaunch;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -25,6 +26,13 @@ class CheckForUpdatesJob implements ShouldBeEncrypted, ShouldQueue
             $settings = instanceSettings();
             $response = Http::retry(3, 1000)->get(config('constants.xlaunch.versions_url'));
             if ($response->successful()) {
+                // The fetched file seeds local version state and feeds the update
+                // chain, so verify it against its published checksum when the CDN
+                // provides one. A mismatch is fatal (the CDN is left untouched
+                // below); an unpublished checksum (404) is tolerated until the
+                // release pipeline starts publishing one.
+                $this->assertVersionsChecksumMatches($response->body());
+
                 $versions = $response->json();
 
                 $latest_version = data_get($versions, 'xlaunch.v4.version');
@@ -86,5 +94,28 @@ class CheckForUpdatesJob implements ShouldBeEncrypted, ShouldQueue
         } catch (\Throwable $e) {
             // Consider implementing a notification to administrators
         }
+    }
+
+    /**
+     * Verify the fetched versions.json against its published checksum file
+     * ("<hex digest>  <filename>"). A mismatch aborts the refresh (fail closed);
+     * a checksum that is not published at all (404) is tolerated for now so
+     * instances keep working until the release pipeline starts publishing one.
+     */
+    private function assertVersionsChecksumMatches(string $content): void
+    {
+        $checksumUrl = config('constants.xlaunch.versions_url').'.sha256';
+        $checksumResponse = Http::retry(3, 1000, throw: false)->get($checksumUrl);
+
+        if (! $checksumResponse->successful()) {
+            Log::info('No published checksum for versions.json; skipping verification.', [
+                'checksum_url' => $checksumUrl,
+                'status' => $checksumResponse->status(),
+            ]);
+
+            return;
+        }
+
+        UpdateXlaunch::assertSha256Matches($content, $checksumResponse->body(), 'versions.json');
     }
 }

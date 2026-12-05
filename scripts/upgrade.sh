@@ -1,6 +1,13 @@
 #!/bin/bash
 ## Do not modify this file. You will lose the ability to autoupdate!
 
+# The upgrade pulls images and restarts system containers; refuse to run
+# unprivileged so failures surface here instead of deep inside docker commands.
+if [ "$(id -u)" -ne 0 ]; then
+    echo "This upgrade script must be run as root (try: sudo bash $0)."
+    exit 1
+fi
+
 CDN="https://cdn.projectxprotocol.dev/xlaunch"
 LATEST_IMAGE=${1:-latest}
 LATEST_HELPER_VERSION=${2:-latest}
@@ -38,6 +45,39 @@ write_status() {
     echo "${step}|${message}|$(date -Iseconds)" > "$STATUS_FILE"
 }
 
+# Download a CDN artifact and its published "<sha256>  <filename>" checksum,
+# then verify before use. Fail closed: a missing checksum file or a mismatch
+# aborts the upgrade — these artifacts run as root or configure what does.
+fetch_verified_artifact() {
+    local url="$1"
+    local dest="$2"
+    local name
+    name=$(basename "$dest")
+
+    if ! curl -fsSL -L "$url" -o "$dest"; then
+        log "ERROR: Failed to download ${url}"
+        write_status "error" "Failed to download ${name}"
+        echo "     ERROR: Failed to download ${name}. Aborting upgrade."
+        exit 1
+    fi
+
+    if ! curl -fsSL -L "${url}.sha256" -o "${dest}.sha256"; then
+        log "ERROR: No published checksum for ${name} (${url}.sha256)"
+        write_status "error" "Missing checksum for ${name}"
+        echo "     ERROR: No published checksum for ${name}. Aborting upgrade (fail closed)."
+        exit 1
+    fi
+
+    if (cd "$(dirname "$dest")" && sha256sum --check --strict "$(basename "${dest}.sha256")") >>"$LOGFILE" 2>&1; then
+        log "Checksum verified: ${dest}"
+    else
+        log "ERROR: Checksum verification failed for ${dest}"
+        write_status "error" "Checksum mismatch for ${name}"
+        echo "     ERROR: Checksum mismatch for ${name}. Aborting upgrade."
+        exit 1
+    fi
+}
+
 echo ""
 echo "=========================================="
 echo "   Xlaunch Upgrade - ${DATE}"
@@ -57,13 +97,25 @@ log_section "Step 1/6: Downloading configuration files"
 write_status "1" "Downloading configuration files"
 echo "1/6 Downloading latest configuration files..."
 log "Downloading docker-compose.yml from ${CDN}/docker-compose.yml"
-curl -fsSL -L $CDN/docker-compose.yml -o /data/xlaunch/source/docker-compose.yml
+fetch_verified_artifact "${CDN}/docker-compose.yml" /data/xlaunch/source/docker-compose.yml
 log "Downloading docker-compose.prod.yml from ${CDN}/docker-compose.prod.yml"
-curl -fsSL -L $CDN/docker-compose.prod.yml -o /data/xlaunch/source/docker-compose.prod.yml
-log "Downloading .env.production from ${CDN}/.env.production"
-curl -fsSL -L $CDN/.env.production -o /data/xlaunch/source/.env.production
+fetch_verified_artifact "${CDN}/docker-compose.prod.yml" /data/xlaunch/source/docker-compose.prod.yml
+# .env.production is never fetched from the CDN: it is merged into the live
+# .env, so its contents must come from the machine, not the network. The
+# template ships with the release as .env.production.example; without it the
+# existing .env itself is the template (the merge below becomes a no-op).
+if [ -f /data/xlaunch/source/.env.production.example ]; then
+    cp /data/xlaunch/source/.env.production.example /data/xlaunch/source/.env.production
+    log "Rendered .env.production from local .env.production.example"
+elif [ -f "$ENV_FILE" ]; then
+    cp "$ENV_FILE" /data/xlaunch/source/.env.production
+    log "WARNING: .env.production.example not found; using the existing .env as template (no CDN fetch)"
+else
+    : > /data/xlaunch/source/.env.production
+    log "WARNING: No .env.production.example and no existing .env; starting from an empty template"
+fi
 log "Downloading upgrade-postgres.sh from ${CDN}/upgrade-postgres.sh"
-curl -fsSL -L $CDN/upgrade-postgres.sh -o /data/xlaunch/source/upgrade-postgres.sh
+fetch_verified_artifact "${CDN}/upgrade-postgres.sh" /data/xlaunch/source/upgrade-postgres.sh
 chmod +x /data/xlaunch/source/upgrade-postgres.sh
 log "Configuration files downloaded successfully"
 echo "     Done."
@@ -196,16 +248,58 @@ echo ""
 echo "3/6 Pulling Docker images..."
 echo "     This may take a few minutes depending on your connection."
 
-# Also pull the helper image (not in compose files but needed for upgrade)
-HELPER_IMAGE="${REGISTRY_URL:-docker.io}/northlatch/xlaunch-helper:${LATEST_HELPER_VERSION}"
-echo "     - Pulling $HELPER_IMAGE..."
-log "Pulling image: $HELPER_IMAGE"
-if docker pull "$HELPER_IMAGE" >>"$LOGFILE" 2>&1; then
-    log "Successfully pulled $HELPER_IMAGE"
+# The helper image runs root-level docker commands during the upgrade, so a
+# mutable tag is a supply-chain risk. Default fail-closed: the digest must be
+# pinned via HELPER_IMAGE_DIGEST; pulling by tag requires an explicit
+# ALLOW_MUTABLE_HELPER_IMAGES=true downgrade.
+HELPER_IMAGE_DIGEST="${HELPER_IMAGE_DIGEST:-}"
+ALLOW_MUTABLE_HELPER_IMAGES="${ALLOW_MUTABLE_HELPER_IMAGES:-false}"
+if [ -f "$ENV_FILE" ]; then
+    if grep -q "^HELPER_IMAGE_DIGEST=" "$ENV_FILE"; then
+        HELPER_IMAGE_DIGEST=$(grep "^HELPER_IMAGE_DIGEST=" "$ENV_FILE" | cut -d '=' -f2- | head -n1 | tr -d '"' | tr -d "'")
+    fi
+    if grep -q "^ALLOW_MUTABLE_HELPER_IMAGES=" "$ENV_FILE"; then
+        ALLOW_MUTABLE_HELPER_IMAGES=$(grep "^ALLOW_MUTABLE_HELPER_IMAGES=" "$ENV_FILE" | cut -d '=' -f2- | head -n1 | tr -d '"' | tr -d "'")
+    fi
+fi
+
+if [ -n "$HELPER_IMAGE_DIGEST" ]; then
+    if ! echo "$HELPER_IMAGE_DIGEST" | grep -Eq '^sha256:[a-f0-9]{64}$'; then
+        log "ERROR: HELPER_IMAGE_DIGEST is malformed: ${HELPER_IMAGE_DIGEST}"
+        write_status "error" "Malformed HELPER_IMAGE_DIGEST"
+        echo "     ERROR: HELPER_IMAGE_DIGEST must look like sha256:<64 hex characters>."
+        echo "            Find the digest with: docker buildx imagetools inspect ${REGISTRY_URL}/northlatch/xlaunch-helper:${LATEST_HELPER_VERSION}"
+        echo "            Then set HELPER_IMAGE_DIGEST=sha256:... in ${ENV_FILE} and retry the upgrade."
+        exit 1
+    fi
+    HELPER_IMAGE_REF="${REGISTRY_URL}/northlatch/xlaunch-helper@${HELPER_IMAGE_DIGEST}"
+    log "Helper image pinned by digest: ${HELPER_IMAGE_REF}"
+elif [ "$ALLOW_MUTABLE_HELPER_IMAGES" = "true" ]; then
+    echo "     WARNING: ALLOW_MUTABLE_HELPER_IMAGES=true — the helper image is pulled by MUTABLE TAG."
+    echo "              This weakens supply-chain protection. Pin HELPER_IMAGE_DIGEST in ${ENV_FILE} instead."
+    log "WARNING: mutable helper image tag allowed explicitly (ALLOW_MUTABLE_HELPER_IMAGES=true)"
+    HELPER_IMAGE_REF="${REGISTRY_URL}/northlatch/xlaunch-helper:${LATEST_HELPER_VERSION}"
 else
-    log "ERROR: Failed to pull $HELPER_IMAGE"
-    write_status "error" "Failed to pull $HELPER_IMAGE"
-    echo "     ERROR: Failed to pull $HELPER_IMAGE. Aborting upgrade."
+    log "ERROR: HELPER_IMAGE_DIGEST is not set; refusing to pull the helper image by mutable tag"
+    write_status "error" "HELPER_IMAGE_DIGEST is not set"
+    echo "     ERROR: HELPER_IMAGE_DIGEST is not set. The upgrade refuses to pull the helper image by"
+    echo "            mutable tag (fail closed). To fix:"
+    echo "              1. Run: docker buildx imagetools inspect ${REGISTRY_URL}/northlatch/xlaunch-helper:${LATEST_HELPER_VERSION}"
+    echo "              2. Add HELPER_IMAGE_DIGEST=sha256:<digest> to ${ENV_FILE}"
+    echo "              3. Retry the upgrade."
+    echo "            Temporary escape hatch (NOT recommended): ALLOW_MUTABLE_HELPER_IMAGES=true in ${ENV_FILE}."
+    exit 1
+fi
+
+# Also pull the helper image (not in compose files but needed for upgrade)
+echo "     - Pulling $HELPER_IMAGE_REF..."
+log "Pulling image: $HELPER_IMAGE_REF"
+if docker pull "$HELPER_IMAGE_REF" >>"$LOGFILE" 2>&1; then
+    log "Successfully pulled $HELPER_IMAGE_REF"
+else
+    log "ERROR: Failed to pull $HELPER_IMAGE_REF"
+    write_status "error" "Failed to pull $HELPER_IMAGE_REF"
+    echo "     ERROR: Failed to pull $HELPER_IMAGE_REF. Aborting upgrade."
     exit 1
 fi
 
@@ -249,7 +343,7 @@ nohup bash -c "
     STATUS_FILE='$STATUS_FILE'
     DOCKER_CONFIG_MOUNT='$DOCKER_CONFIG_MOUNT'
     REGISTRY_URL='$REGISTRY_URL'
-    LATEST_HELPER_VERSION='$LATEST_HELPER_VERSION'
+    HELPER_IMAGE_REF='$HELPER_IMAGE_REF'
     LATEST_IMAGE='$LATEST_IMAGE'
 
     log() {
@@ -292,7 +386,7 @@ nohup bash -c "
     fi
 
     log 'Running docker compose up...'
-    docker run -v /data/xlaunch/source:/data/xlaunch/source -v /var/run/docker.sock:/var/run/docker.sock \${DOCKER_CONFIG_MOUNT} --rm \${REGISTRY_URL:-docker.io}/northlatch/xlaunch-helper:\${LATEST_HELPER_VERSION} bash -c \"LATEST_IMAGE=\${LATEST_IMAGE} docker compose --env-file /data/xlaunch/source/.env \${COMPOSE_FILES} up -d --remove-orphans --wait --wait-timeout 60\" >>\"\$LOGFILE\" 2>&1
+    docker run -v /data/xlaunch/source:/data/xlaunch/source -v /var/run/docker.sock:/var/run/docker.sock \${DOCKER_CONFIG_MOUNT} --rm \${HELPER_IMAGE_REF} bash -c \"LATEST_IMAGE=\${LATEST_IMAGE} docker compose --env-file /data/xlaunch/source/.env \${COMPOSE_FILES} up -d --remove-orphans --wait --wait-timeout 60\" >>\"\$LOGFILE\" 2>&1
     log 'Docker compose up completed'
 
     # Final log entry
