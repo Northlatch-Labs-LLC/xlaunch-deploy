@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Source\Gitlab;
 
+use App\Livewire\Concerns\EnsuresActiveSubscription;
 use App\Models\GitlabApp;
 use App\Rules\SafeExternalUrl;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -11,7 +12,7 @@ use Livewire\Component;
 
 class Create extends Component
 {
-    use AuthorizesRequests;
+    use AuthorizesRequests, EnsuresActiveSubscription;
 
     public string $name;
 
