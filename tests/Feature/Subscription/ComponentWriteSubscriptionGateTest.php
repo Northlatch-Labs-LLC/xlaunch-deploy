@@ -17,6 +17,7 @@ use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -24,7 +25,11 @@ uses(RefreshDatabase::class);
 
 // The subscription middleware exempts livewire/update, so write components
 // mounted in modals are only guarded by the EnsuresActiveSubscription trait.
-// These tests pin that defense in place for every write component.
+// The gate is scoped to Livewire update requests — the traffic the middleware
+// exemption lets through. Initial server-side mounts must stay renderable:
+// the shared layout embeds these components on every page, including the
+// profile pages unsubscribed accounts are allowed to open. These tests pin
+// that defense in place for every write component.
 
 beforeEach(function () {
     config()->set('constants.xlaunch.self_hosted', false); // cloud mode
@@ -63,20 +68,29 @@ function activateGracePeriodSubscriptionFor(Team $team): void
 
 /**
  * The gate answers the update request with a hard 302 to the subscription page
- * (mirroring DecideWhatToDoWithUser). The Livewire test harness absorbs that
- * HttpResponseException into the component state, so the redirect is asserted
- * on the stored response rather than as a thrown exception.
+ * (mirroring DecideWhatToDoWithUser). Real update traffic flows through the
+ * livewire.update route, so the gate only fires when the current request is
+ * bound to that route.
  */
-function assertSubscriptionGateRedirected($testable): void
+function withLivewireUpdateRouteRequest(): void
 {
-    $response = \Livewire\invade($testable)->lastState->getResponse();
-
-    expect($response)->not->toBeNull()
-        ->and($response->getStatusCode())->toBe(302)
-        ->and($response->getTargetUrl())->toBe(route('subscription.index'));
+    $request = Request::create('/livewire/update', 'POST');
+    $request->setRouteResolver(
+        fn () => app('router')->getRoutes()->getByName('default.livewire.update')
+    );
+    app()->instance('request', $request);
 }
 
-test('every write component enforces the subscription gate', function () {
+function withRegularPageRequest(): void
+{
+    $request = Request::create(route('profile'), 'GET');
+    $request->setRouteResolver(
+        fn () => app('router')->getRoutes()->getByName('profile')
+    );
+    app()->instance('request', $request);
+}
+
+test('every write component enforces the subscription gate on livewire update requests', function () {
     $components = [
         TeamCreate::class,
         AddEmpty::class,
@@ -86,8 +100,11 @@ test('every write component enforces the subscription gate', function () {
         GitlabSourceCreate::class,
     ];
 
+    withLivewireUpdateRouteRequest();
+
     foreach ($components as $component) {
-        // Direct contract: the boot hook answers with the subscription redirect.
+        // Direct contract: the boot hook answers the update request with the
+        // subscription redirect before any write action runs.
         $thrown = null;
 
         try {
@@ -99,36 +116,53 @@ test('every write component enforces the subscription gate', function () {
         expect($thrown)->toBeInstanceOf(HttpResponseException::class)
             ->and($thrown->getResponse()->getTargetUrl())->toBe(route('subscription.index'));
     }
+
+    // Outside the update endpoint the gate stays silent: a regular page GET
+    // mounts these components through the shared layout, including on the
+    // unsubscribed-reachable profile pages, and must still render.
+    withRegularPageRequest();
+
+    foreach ($components as $component) {
+        expect((new $component)->bootEnsuresActiveSubscription())->toBeNull();
+    }
 });
 
-test('an unsubscribed user is redirected away from every write component', function () {
-    // The boot gate fires on mount, before any write action can run. The
-    // Livewire test harness surfaces the HttpResponseException as the rendered
-    // response, so each blocked component's initial state carries the redirect.
-    $testable = Livewire::test(TeamCreate::class);
-    assertSubscriptionGateRedirected($testable);
-    expect(Team::where('name', 'Blocked Team')->exists())->toBeFalse();
+test('an unsubscribed user is redirected away from write component updates', function () {
+    $blocked = [
+        [TeamCreate::class, 'submit', fn () => expect(Team::where('name', 'Blocked Team')->exists())->toBeFalse()],
+        [AddEmpty::class, 'submit', fn () => expect(Project::count())->toBe(0)],
+        [StorageCreate::class, 'submit', fn () => expect(S3Storage::count())->toBe(0)],
+        [PrivateKeyCreate::class, 'createPrivateKey', fn () => expect(PrivateKey::count())->toBe(0)],
+        [GithubSourceCreate::class, 'createGitHubApp', fn () => expect(GithubApp::count())->toBe(0)],
+        [GitlabSourceCreate::class, 'createGitLabApp', fn () => expect(GitlabApp::count())->toBe(0)],
+    ];
 
-    $testable = Livewire::test(AddEmpty::class);
-    assertSubscriptionGateRedirected($testable);
-    expect(Project::count())->toBe(0);
+    foreach ($blocked as [$component, $action, $assertNothingWasWritten]) {
+        // Mount the component the way a page render would (the gate must not
+        // abort this)...
+        $testable = Livewire::test($component);
+        $snapshot = \Livewire\invade($testable)->lastState->getSnapshot();
 
-    $testable = Livewire::test(StorageCreate::class);
-    assertSubscriptionGateRedirected($testable);
-    expect(S3Storage::count())->toBe(0);
+        // ...then drive its write action through the real update endpoint,
+        // exactly as an unsubscribed browser driving the mounted modal would.
+        $response = $this->postJson('/livewire/update', [
+            'components' => [
+                [
+                    'snapshot' => json_encode($snapshot),
+                    'updates' => [],
+                    'calls' => [
+                        ['path' => '', 'method' => $action, 'params' => []],
+                    ],
+                ],
+            ],
+        ]);
 
-    Storage::fake('ssh-keys');
-    $testable = Livewire::test(PrivateKeyCreate::class);
-    assertSubscriptionGateRedirected($testable);
-    expect(PrivateKey::count())->toBe(0);
+        $response->assertStatus(302);
+        $response->assertRedirect(route('subscription.index'));
 
-    $testable = Livewire::test(GithubSourceCreate::class);
-    assertSubscriptionGateRedirected($testable);
-    expect(GithubApp::count())->toBe(0);
-
-    $testable = Livewire::test(GitlabSourceCreate::class);
-    assertSubscriptionGateRedirected($testable);
-    expect(GitlabApp::count())->toBe(0);
+        // The blocked action must not have performed its write.
+        $assertNothingWasWritten();
+    }
 });
 
 test('a subscribed user can create a team', function () {
