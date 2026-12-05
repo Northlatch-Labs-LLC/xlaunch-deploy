@@ -3,6 +3,13 @@
 What running a selling-mode instance involves, and the things to know before real customers
 arrive. Everything here was learned on the reference instance, not assumed.
 
+> **Live Production Topology (updated 2026-12-05):** The OVH host was evacuated on 2026-11-24.
+> `gridframes.app` (this PaaS) and the downstream Xlaunch / Synapse / Weir services now run on
+> **`slvdev` (`100.80.196.5` over Tailscale, user `gridframe`)** using OrbStack Docker,
+> `xlaunch-proxy` (`traefik:v3.6` on `127.0.0.1:443`), and Cloudflare Tunnel `0bbf2cf2-ba43-455d-bb5d-1fc9d7012813`.
+> Passages below mentioning OVH describe the retired OVH-era host architecture kept as reference
+> until multi-node provisioning is re-established on current hardware.
+
 ## Machines host: the storage decision, recorded
 
 The host's two NVMe disks are a RAID1 pair that carries the OS, the platform and the ZFS pool;
@@ -89,17 +96,17 @@ refuses to open a checkout and every customer sees "Unable to confirm checkout".
 
 ## Upgrades
 
-Deploys run through GitHub Actions: `deploy-ovh.yml` builds the image from a tag (or by hand from
-any ref), ships it over SSH into the host's local registry, points `LATEST_IMAGE` and
-`XLAUNCH_VERSION` at it, brings the `xlaunch` service up with `--wait`, runs
-`php artisan migrate --force` (the container does not migrate at start by itself), and health
-checks `https://gridframes.app/api/health` before it reports success. The database, redis and
-realtime services are not touched. It needs the `OVH_SSH_PRIVATE_KEY` repository secret. Pushing
-plain commits to `main` builds a `sha-` image and `main` tag on ghcr but deploys nothing. Keep the
-previous image tag in the registry until the new one has served a day; rolling back is setting
-`LATEST_IMAGE` back and `up -d`.
+Releases are built through GitHub Actions (`xlaunch-release.yml`, dispatched by hand from `main` against a validated draft tag `vX.Y.Z`) and pushed to `ghcr.io` / `docker.io` (`northlatch/xlaunch`).
 
-The host also runs fail2ban against sshd (`/etc/fail2ban/jail.local`); sshd itself is key-only.
+To deploy to Northlatch's live **`slvdev` (`100.80.196.5`)** host:
+
+1. **Automated workflow (`.github/workflows/deploy-slvdev.yml`):** Dispatch with `version` (and optional `image_tag`). Requires `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, and `SLVDEV_SSH_PRIVATE_KEY` on the `production` environment; pulls the release image into `slvdev`'s `localhost:5000` registry and runs `deploy/deploy-slvdev.sh --deploy`.
+2. **Direct operator Tailscale CLI (`deploy/deploy-slvdev.sh`):**
+   - `./deploy/deploy-slvdev.sh --check` inspects `slvdev` over Tailscale (`100.80.196.5`), verifies `localhost:5000`, prints active panel/DB state, and checks `gridframes.app/login`.
+   - `./deploy/deploy-slvdev.sh --deploy <version> [image-tag]` runs `~/gridframes-server/release-deploy.sh` (updating `LATEST_IMAGE`, `XLAUNCH_VERSION`, and forcing recreate of `xlaunch`), runs `php artisan migrate --force`, and checks `https://gridframes.app/login`.
+3. **Darwin/OrbStack Postgres invariant:** Do **not** flip retired OVH `10.28.242.*` VM or `localhost` `servers` rows in `xlaunch-db` to `is_reachable = true`; Coolify's host cron probes expect Linux `/proc` and `/data/xlaunch` paths. Manage hosted apps cleanly via compose + `localhost:5000` + `applications` tag sync.
+
+*(The historical OVH workflow `.github/workflows/deploy-ovh.yml.retired` using `OVH_SSH_PRIVATE_KEY` was retired on 2026-11-25.)*
 
 ## Roadmap, as it stands
 
@@ -108,7 +115,7 @@ Things the product does not do yet, in the order they are planned:
 1. **Provisioning machines.** Today a team connects servers it already has, within its tier's
    allowance. The next piece creates a machine for the team on the operator's infrastructure and
    attaches it, so "new machine" is one click. Scoped in Northlatch's GridFrames Machines
-   proposal: Incus VMs on the operator's OVH host, "GridFrames machine" as a server source, plan
+   proposal: Incus VMs on the operator's host, "GridFrames machine" as a server source, plan
    pools with billed overage, an SSH gateway and per-machine HTTPS, metering and lifecycle.
 2. **An agent as the operator's front door.** The customer tells an agent what to run; the agent
    provisions, deploys and opens a shell through the platform's API. The API already exists; the

@@ -1,0 +1,87 @@
+name: Deploy GridFrames to slvdev
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Application release version (e.g. 4.4.18)
+        required: true
+        type: string
+      image_tag:
+        description: GHCR / northlatch/xlaunch tag (defaults to version input)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: deploy-slvdev-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Check Tailscale + SSH secrets
+        id: secrets
+        env:
+          HAS_TS_ID: ${{ secrets.TS_OAUTH_CLIENT_ID != '' }}
+          HAS_TS_SECRET: ${{ secrets.TS_OAUTH_SECRET != '' }}
+          HAS_SSH_KEY: ${{ secrets.SLVDEV_SSH_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_TS_ID" = "true" ] && [ "$HAS_TS_SECRET" = "true" ] && [ "$HAS_SSH_KEY" = "true" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### slvdev deployment skipped (secrets not configured)"
+              echo "Add \`TS_OAUTH_CLIENT_ID\`, \`TS_OAUTH_SECRET\`, and \`SLVDEV_SSH_PRIVATE_KEY\` to the \`production\` environment, or run \`./deploy/deploy-slvdev.sh --deploy ${{ inputs.version }}\` directly over Tailscale."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Connect to Tailscale
+        if: steps.secrets.outputs.ready == 'true'
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Deploy release to slvdev via Tailscale
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          SSH_KEY: ${{ secrets.SLVDEV_SSH_PRIVATE_KEY }}
+          VERSION: ${{ inputs.version }}
+          IMAGE_TAG: ${{ inputs.image_tag || inputs.version }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_ACTOR: ${{ github.actor }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_slvdev
+          chmod 600 ~/.ssh/id_slvdev
+          ssh-keyscan -H 100.80.196.5 >> ~/.ssh/known_hosts 2>/dev/null
+          cat > ~/.ssh/config <<'EOF'
+          Host slvdev
+            HostName 100.80.196.5
+            User gridframe
+            IdentityFile ~/.ssh/id_slvdev
+            IdentitiesOnly yes
+          EOF
+          chmod 600 ~/.ssh/config
+
+          ssh slvdev 'export PATH="/usr/local/bin:/opt/homebrew/bin:$HOME/.orbstack/bin:$PATH"; bash -s' <<REMOTE
+          set -euo pipefail
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin >/dev/null
+          docker pull "ghcr.io/northlatch-labs-llc/xlaunch-deploy:${IMAGE_TAG}"
+          docker tag "ghcr.io/northlatch-labs-llc/xlaunch-deploy:${IMAGE_TAG}" "localhost:5000/northlatch/xlaunch:${IMAGE_TAG}"
+          docker push "localhost:5000/northlatch/xlaunch:${IMAGE_TAG}"
+          REMOTE
+
+          SLVDEV_HOST=slvdev ./deploy/deploy-slvdev.sh --deploy "$VERSION" "$IMAGE_TAG"
