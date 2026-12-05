@@ -19,6 +19,13 @@ return [
         'versions_url' => env('VERSIONS_URL', env('CDN_URL', 'https://cdn.projectxprotocol.dev').'/xlaunch/versions.json'),
         'upgrade_script_url' => env('UPGRADE_SCRIPT_URL', env('CDN_URL', 'https://cdn.projectxprotocol.dev').'/xlaunch/upgrade.sh'),
         'releases_url' => env('RELEASES_URL', 'https://cdn.projectxprotocol.dev/xlaunch/releases.json'),
+        // Update-artifact signing. When MINISIGN_PUBKEY holds the release public
+        // key, every fetched upgrade script must carry a valid minisign signature.
+        // MINISIGN_REQUIRE_SIG defaults to true: with no key configured, updates
+        // abort until the key is published — setting it to false is an explicit,
+        // documented downgrade to sha256-only verification.
+        'minisign_pubkey' => env('MINISIGN_PUBKEY'),
+        'minisign_require_sig' => env('MINISIGN_REQUIRE_SIG', true),
     ],
 
     'urls' => [

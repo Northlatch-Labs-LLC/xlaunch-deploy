@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Project;
 
+use App\Livewire\Concerns\EnsuresActiveSubscription;
 use App\Models\Project;
 use App\Support\ValidationPatterns;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -9,7 +10,7 @@ use Livewire\Component;
 
 class AddEmpty extends Component
 {
-    use AuthorizesRequests;
+    use AuthorizesRequests, EnsuresActiveSubscription;
 
     public string $name;
 

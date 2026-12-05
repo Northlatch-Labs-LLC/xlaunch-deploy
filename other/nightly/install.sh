@@ -772,21 +772,54 @@ log_section "Step 5/9: Downloading required files from CDN"
 echo "5/9 Downloading required files from CDN..."
 log "Downloading configuration files in parallel..."
 
-# Download files in parallel for faster installation
+# Every downloaded artifact runs as root or seeds the live .env, so each is
+# verified against its published "<sha256>  <filename>" checksum before use.
+# Fail closed: a missing checksum file or a mismatch aborts the installation.
+verify_artifact_checksum() {
+    local dest="$1"
+    local name
+    name=$(basename "$dest")
+
+    if [ ! -f "${dest}.sha256" ]; then
+        echo " - ERROR: No published checksum for ${name}. Aborting (fail closed)."
+        exit 1
+    fi
+    if ! (cd "$(dirname "$dest")" && sha256sum --check --strict "$(basename "${dest}.sha256")"); then
+        echo " - ERROR: Checksum mismatch for ${name}. Aborting."
+        exit 1
+    fi
+    log "Checksum verified: ${dest}"
+}
+
+# Download files in parallel for faster installation.
+# .env.production itself is never fetched: only its placeholder template
+# (.env.production.example) comes from the CDN, checksum-verified like the
+# executable artifacts, and the live .env keeps precedence during the merge.
 curl -fsSL -L $CDN/docker-compose.yml -o /data/xlaunch/source/docker-compose.yml &
 PID1=$!
 curl -fsSL -L $CDN/docker-compose.prod.yml -o /data/xlaunch/source/docker-compose.prod.yml &
 PID2=$!
-curl -fsSL -L $CDN/.env.production -o /data/xlaunch/source/.env.production &
+curl -fsSL -L $CDN/.env.production.example -o /data/xlaunch/source/.env.production.example &
 PID3=$!
 curl -fsSL -L $CDN/upgrade.sh -o /data/xlaunch/source/upgrade.sh &
 PID4=$!
 curl -fsSL -L $CDN/upgrade-postgres.sh -o /data/xlaunch/source/upgrade-postgres.sh &
 PID5=$!
 
+curl -fsSL -L $CDN/docker-compose.yml.sha256 -o /data/xlaunch/source/docker-compose.yml.sha256 &
+PID6=$!
+curl -fsSL -L $CDN/docker-compose.prod.yml.sha256 -o /data/xlaunch/source/docker-compose.prod.yml.sha256 &
+PID7=$!
+curl -fsSL -L $CDN/.env.production.example.sha256 -o /data/xlaunch/source/.env.production.example.sha256 &
+PID8=$!
+curl -fsSL -L $CDN/upgrade.sh.sha256 -o /data/xlaunch/source/upgrade.sh.sha256 &
+PID9=$!
+curl -fsSL -L $CDN/upgrade-postgres.sh.sha256 -o /data/xlaunch/source/upgrade-postgres.sh.sha256 &
+PID10=$!
+
 # Wait for all downloads to complete and check for errors
 DOWNLOAD_FAILED=false
-for PID in $PID1 $PID2 $PID3 $PID4 $PID5; do
+for PID in $PID1 $PID2 $PID3 $PID4 $PID5 $PID6 $PID7 $PID8 $PID9 $PID10; do
     if ! wait $PID; then
         DOWNLOAD_FAILED=true
     fi
@@ -797,12 +830,24 @@ if [ "$DOWNLOAD_FAILED" = true ]; then
     exit 1
 fi
 
+verify_artifact_checksum /data/xlaunch/source/docker-compose.yml
+verify_artifact_checksum /data/xlaunch/source/docker-compose.prod.yml
+verify_artifact_checksum /data/xlaunch/source/.env.production.example
+verify_artifact_checksum /data/xlaunch/source/upgrade.sh
+verify_artifact_checksum /data/xlaunch/source/upgrade-postgres.sh
+
 chmod +x /data/xlaunch/source/upgrade.sh /data/xlaunch/source/upgrade-postgres.sh
-log "All configuration files downloaded successfully"
+log "All configuration files downloaded and verified successfully"
 echo "     Done."
 
 log_section "Step 6/9: Setting up environment variable file"
 echo "6/9 Setting up environment variable file..."
+
+# .env.production is rendered from the local checksum-verified template, never
+# from the CDN. The template is a placeholder file: real credentials are
+# generated below and existing .env values always win during the merge.
+cp "/data/xlaunch/source/.env.production.example" "/data/xlaunch/source/.env.production"
+log "Rendered .env.production from the local .env.production.example template"
 
 if [ -f "$ENV_FILE" ]; then
     # If .env exists, create backup

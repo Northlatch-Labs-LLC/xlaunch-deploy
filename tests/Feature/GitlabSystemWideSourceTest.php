@@ -19,6 +19,8 @@ beforeEach(function () {
 test('ownedByCurrentTeam resolves a system-wide GitLab source owned by another team', function () {
     $otherTeam = Team::factory()->create();
 
+    // Publishing a source system-wide is an operator-level act (see GitlabApp saving hook).
+    $this->actingAs(systemWideSourceOperator());
     $systemWide = GitlabApp::create([
         'name' => 'Shared GitLab',
         'api_url' => 'https://gitlab.example.com/api/v4',
@@ -27,6 +29,7 @@ test('ownedByCurrentTeam resolves a system-wide GitLab source owned by another t
         'is_system_wide' => true,
         'is_public' => false,
     ]);
+    $this->actingAs($this->user);
 
     // Mirrors Source::changeSource() resolution; before the fix this returned null for system-wide sources (404).
     $resolved = GitlabApp::ownedByCurrentTeam()->find($systemWide->id);

@@ -29,19 +29,56 @@ it('ships postgres upgrade scripts with valid bash syntax', function () {
     assertBashSyntaxIsValid('other/nightly/upgrade-postgres.sh');
 });
 
-it('downloads postgres upgrade script during install and upgrade without auto-running it', function (string $path) {
+it('downloads the postgres upgrade script through the checksum-verified fetch during upgrades', function (string $path) {
     $script = file_get_contents(getcwd().'/'.$path);
 
     expect($script)
-        ->toContain('upgrade-postgres.sh')
+        // The helper fetches the artifact to disk together with its published
+        // "<sha256>  <filename>" sidecar, refuses to continue without a
+        // checksum (fail closed) and aborts on a mismatch before anything
+        // consumes the artifact.
+        ->toContain('fetch_verified_artifact "${CDN}/upgrade-postgres.sh" /data/xlaunch/source/upgrade-postgres.sh')
+        ->toContain('curl -fsSL -L "$url" -o "$dest"')
+        ->toContain('if ! curl -fsSL -L "${url}.sha256" -o "${dest}.sha256"; then')
+        ->toContain('No published checksum for')
+        ->toContain('sha256sum --check --strict')
+        ->toContain('Checksum mismatch for')
+        ->toContain('chmod +x /data/xlaunch/source/upgrade-postgres.sh')
+        // The freshly downloaded script is never auto-run, and the artifact
+        // is never piped straight into a shell.
+        ->not->toContain('bash /data/xlaunch/source/upgrade-postgres.sh')
+        ->not->toContain('| bash')
+        ->not->toContain('| sh')
+        // Verification happens before the artifact is marked executable.
+        ->and(strpos($script, 'fetch_verified_artifact "${CDN}/upgrade-postgres.sh"'))
+        ->toBeLessThan(strpos($script, 'chmod +x /data/xlaunch/source/upgrade-postgres.sh'));
+})->with([
+    'stable upgrade' => 'scripts/upgrade.sh',
+    'nightly upgrade' => 'other/nightly/upgrade.sh',
+]);
+
+it('downloads the postgres upgrade script through checksum verification during installs', function (string $path) {
+    $script = file_get_contents(getcwd().'/'.$path);
+
+    expect($script)
+        // Artifact and checksum sidecar are downloaded together...
         ->toContain('curl -fsSL -L $CDN/upgrade-postgres.sh -o /data/xlaunch/source/upgrade-postgres.sh')
+        ->toContain('curl -fsSL -L $CDN/upgrade-postgres.sh.sha256 -o /data/xlaunch/source/upgrade-postgres.sh.sha256')
+        // ...and verified before use: refuse without checksum (fail closed),
+        // abort on mismatch, only then make the script executable.
+        ->toContain('if [ ! -f "${dest}.sha256" ]; then')
+        ->toContain('No published checksum for')
+        ->toContain('sha256sum --check --strict')
+        ->toContain('verify_artifact_checksum /data/xlaunch/source/upgrade-postgres.sh')
         ->toContain('chmod +x')
-        ->not->toContain('bash /data/xlaunch/source/upgrade-postgres.sh');
+        // The freshly downloaded script is never auto-run.
+        ->not->toContain('bash /data/xlaunch/source/upgrade-postgres.sh')
+        // Verification happens before the artifact is marked executable.
+        ->and(strpos($script, 'verify_artifact_checksum /data/xlaunch/source/upgrade-postgres.sh'))
+        ->toBeLessThan(strpos($script, 'chmod +x /data/xlaunch/source/upgrade.sh /data/xlaunch/source/upgrade-postgres.sh'));
 })->with([
     'stable install' => 'scripts/install.sh',
     'nightly install' => 'other/nightly/install.sh',
-    'stable upgrade' => 'scripts/upgrade.sh',
-    'nightly upgrade' => 'other/nightly/upgrade.sh',
 ]);
 
 it('uses the selected registry url when extracting upgrade images', function (string $path) {

@@ -80,6 +80,9 @@ test('system-wide git sources do not block team deletion', function () {
         'personal_team' => false,
     ]);
 
+    // Publishing a source system-wide is an operator-level act (see the
+    // GithubApp / GitlabApp saving hooks).
+    $this->actingAs(systemWideSourceOperator());
     $githubApp = GithubApp::forceCreate([
         'name' => 'System-wide GitHub source',
         'team_id' => $this->teamToDelete->id,
@@ -96,6 +99,7 @@ test('system-wide git sources do not block team deletion', function () {
         'is_public' => false,
         'is_system_wide' => true,
     ]);
+    auth()->logout();
 
     expect($this->teamToDelete->isEmpty())->toBeTrue();
 

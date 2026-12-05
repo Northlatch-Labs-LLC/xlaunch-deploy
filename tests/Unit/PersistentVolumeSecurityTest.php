@@ -48,15 +48,20 @@ it('rejects volume names with shell metacharacters', function (string $name) {
 // --- escapeshellarg Defense Tests ---
 
 it('escapeshellarg neutralizes injection in docker volume rm command', function (string $maliciousName) {
-    $command = 'docker volume rm -f '.escapeshellarg($maliciousName);
+    $prefix = 'docker volume rm -f ';
+    $command = $prefix.escapeshellarg($maliciousName);
 
-    // The command should contain the name as a single quoted argument,
-    // preventing shell interpretation of metacharacters
-    expect($command)->not->toContain('; ')
-        ->not->toContain('| ')
-        ->not->toContain('&& ')
-        ->not->toContain('`')
-        ->toStartWith('docker volume rm -f ');
+    // The whole name must travel as exactly one single-quoted argv element:
+    // metacharacters stay inside the quoting, so the shell parses them as
+    // data and never as command syntax.
+    expect($command)->toStartWith($prefix);
+    $arg = substr($command, strlen($prefix));
+    expect($arg)->toStartWith("'")->toEndWith("'");
+
+    // Undo POSIX single-quote escaping ('\'' for a literal quote) and require
+    // an exact round-trip: docker receives the raw name verbatim as a single
+    // argument, so `;`, `|`, `&&`, backticks and $() substitutions are inert.
+    expect(str_replace("'\\''", "'", substr($arg, 1, -1)))->toBe($maliciousName);
 })->with([
     'semicolon' => 'vol; rm -rf /',
     'pipe' => 'vol | cat /etc/passwd',

@@ -12,13 +12,37 @@ use App\Models\EnvironmentVariable;
  */
 const COMPOSER_AUTH_JSON = '{"http-basic":{"backpackforlaravel.com":{"username":"ourusername","password":"ourpassword"}}}';
 
+/**
+ * Minimal stand-in for the morphTo resourceable target. realValue() resolves
+ * shared variables through the resource, so it expects an Eloquent model
+ * surface: relationLoaded()/load() for the environment, server and
+ * destination relations. Reporting every relation as already loaded keeps the
+ * accessor offline (load() is never invoked); values without {{shared}}
+ * placeholders short-circuit before the resource is dereferenced further.
+ */
+function fakeLoadedResource(): object
+{
+    return new class
+    {
+        public function relationLoaded(string $relation): bool
+        {
+            return true;
+        }
+
+        public function load(...$relations): static
+        {
+            return $this;
+        }
+    };
+}
+
 // ---------------------------------------------------------------------------
 // Test 1: realValue accessor returns raw JSON for non-literal env vars
 // ---------------------------------------------------------------------------
 it('realValue accessor returns raw JSON without escaping quotes', function () {
     $env = Mockery::mock(EnvironmentVariable::class)->makePartial();
     $env->shouldReceive('relationLoaded')->with('resourceable')->andReturn(true);
-    $env->shouldReceive('getAttribute')->with('resourceable')->andReturn(new stdClass);
+    $env->shouldReceive('getAttribute')->with('resourceable')->andReturn(fakeLoadedResource());
     $env->shouldReceive('getAttribute')->with('value')->andReturn(COMPOSER_AUTH_JSON);
     $env->shouldReceive('getAttribute')->with('is_literal')->andReturn(false);
     $env->shouldReceive('getAttribute')->with('is_multiline')->andReturn(false);
@@ -37,7 +61,7 @@ it('realValue accessor returns raw JSON without escaping quotes', function () {
 it('realValue accessor for literal JSON env returns raw value without wrapping', function () {
     $env = Mockery::mock(EnvironmentVariable::class)->makePartial();
     $env->shouldReceive('relationLoaded')->with('resourceable')->andReturn(true);
-    $env->shouldReceive('getAttribute')->with('resourceable')->andReturn(new stdClass);
+    $env->shouldReceive('getAttribute')->with('resourceable')->andReturn(fakeLoadedResource());
     $env->shouldReceive('getAttribute')->with('value')->andReturn(COMPOSER_AUTH_JSON);
     $env->shouldReceive('getAttribute')->with('is_literal')->andReturn(true);
     $env->shouldReceive('getAttribute')->with('is_multiline')->andReturn(false);
@@ -56,7 +80,7 @@ it('realValue accessor for literal JSON env returns raw value without wrapping',
 it('realValue accessor still escapes non-JSON values with quotes', function () {
     $env = Mockery::mock(EnvironmentVariable::class)->makePartial();
     $env->shouldReceive('relationLoaded')->with('resourceable')->andReturn(true);
-    $env->shouldReceive('getAttribute')->with('resourceable')->andReturn(new stdClass);
+    $env->shouldReceive('getAttribute')->with('resourceable')->andReturn(fakeLoadedResource());
     $env->shouldReceive('getAttribute')->with('value')->andReturn('hello "world"');
     $env->shouldReceive('getAttribute')->with('is_literal')->andReturn(false);
     $env->shouldReceive('getAttribute')->with('is_multiline')->andReturn(false);
@@ -76,7 +100,7 @@ it('realValue accessor returns raw JSON array without escaping', function () {
 
     $env = Mockery::mock(EnvironmentVariable::class)->makePartial();
     $env->shouldReceive('relationLoaded')->with('resourceable')->andReturn(true);
-    $env->shouldReceive('getAttribute')->with('resourceable')->andReturn(new stdClass);
+    $env->shouldReceive('getAttribute')->with('resourceable')->andReturn(fakeLoadedResource());
     $env->shouldReceive('getAttribute')->with('value')->andReturn($jsonArray);
     $env->shouldReceive('getAttribute')->with('is_literal')->andReturn(false);
     $env->shouldReceive('getAttribute')->with('is_multiline')->andReturn(false);

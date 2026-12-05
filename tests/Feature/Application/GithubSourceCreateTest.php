@@ -40,7 +40,31 @@ describe('GitHub Source Create Component', function () {
         expect($githubApp->team_id)->toBe($this->team->id);
     });
 
-    test('creates github app with system wide enabled', function () {
+    test('rejects system wide enabled for a non-root team owner', function () {
+        Livewire::test(Create::class)
+            ->assertSuccessful()
+            ->set('name', 'system-wide-app')
+            ->set('is_system_wide', true)
+            ->call('createGitHubApp')
+            ->assertHasErrors(['is_system_wide']);
+
+        // The write is rejected outright — no silently downgraded row may exist.
+        expect(GithubApp::where('name', 'system-wide-app')->exists())->toBeFalse();
+    });
+
+    test('root team admin can create a github app with system wide enabled', function () {
+        // Root team (id 0) admin = the operator authority for system-wide resources.
+        Team::unguarded(fn () => Team::query()->create([
+            'id' => 0,
+            'name' => 'root',
+        ]));
+        $rootAdmin = User::factory()->create();
+        Team::find(0)->members()->attach($rootAdmin->id, ['role' => 'owner']);
+        $this->team->members()->attach($rootAdmin->id, ['role' => 'owner']);
+
+        $this->actingAs($rootAdmin);
+        session(['currentTeam' => $this->team]);
+
         Livewire::test(Create::class)
             ->assertSuccessful()
             ->set('name', 'system-wide-app')

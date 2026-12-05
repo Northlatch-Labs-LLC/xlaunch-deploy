@@ -103,7 +103,14 @@ it('keeps GitHub App secrets available to an owner who can update it', function 
 
 function createGithubAppWithSecrets(Team $team, bool $isSystemWide = false): GithubApp
 {
-    return GithubApp::query()->create([
+    // Publishing a source system-wide is an operator-level act (see the GithubApp
+    // saving hook): create the fixture as a root admin, then restore the actor.
+    $previousUser = auth()->user();
+    if ($isSystemWide) {
+        auth()->login(systemWideSourceOperator());
+    }
+
+    $githubApp = GithubApp::query()->create([
         'team_id' => $team->id,
         'name' => 'security-test-app',
         'api_url' => 'https://api.github.com',
@@ -114,4 +121,10 @@ function createGithubAppWithSecrets(Team $team, bool $isSystemWide = false): Git
         'webhook_secret' => 'stored-webhook-secret',
         'is_system_wide' => $isSystemWide,
     ]);
+
+    if ($isSystemWide) {
+        $previousUser ? auth()->login($previousUser) : auth()->logout();
+    }
+
+    return $githubApp;
 }

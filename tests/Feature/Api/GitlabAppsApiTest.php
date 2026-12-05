@@ -67,6 +67,9 @@ describe('GET /api/v1/gitlab-apps', function () {
 
     test('does not return system-wide gitlab app secrets owned by another team', function () {
         $otherTeam = Team::factory()->create();
+        // Publishing is an operator-level act (see GitlabApp saving hook), so the
+        // fixture is created as a root admin.
+        $this->actingAs(systemWideSourceOperator());
         GitlabApp::create([
             'name' => 'Foreign System GitLab',
             'api_url' => 'https://gitlab.com/api/v4',
@@ -79,6 +82,7 @@ describe('GET /api/v1/gitlab-apps', function () {
             'team_id' => $otherTeam->id,
             'is_system_wide' => true,
         ]);
+        auth()->logout();
 
         session(['currentTeam' => $this->team]);
         $sensitiveToken = $this->user->createToken('sensitive-token', ['read', 'read:sensitive'])->plainTextToken;

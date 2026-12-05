@@ -203,6 +203,8 @@ describe('GitHub Private Repository Component', function () {
     test('mount lists another teams system wide github app', function () {
         $victimTeam = Team::factory()->create();
         $victimPrivateKey = githubPrivateRepositoryTestPrivateKeyForTeam($victimTeam);
+        // Publishing a source system-wide is an operator-level act (see GithubApp saving hook).
+        $this->actingAs(systemWideSourceOperator());
         $systemWideGithubApp = GithubApp::create([
             'name' => 'System Wide GitHub App',
             'api_url' => 'https://api.github.com',
@@ -219,6 +221,7 @@ describe('GitHub Private Repository Component', function () {
             'is_public' => false,
             'is_system_wide' => true,
         ]);
+        $this->actingAs($this->user);
 
         $component = Livewire::test(GithubPrivateRepository::class, ['type' => 'private-gh-app']);
 
@@ -230,6 +233,8 @@ describe('GitHub Private Repository Component', function () {
     test('loadRepositories can use another teams system wide github app', function () {
         $victimTeam = Team::factory()->create();
         $victimPrivateKey = githubPrivateRepositoryTestPrivateKeyForTeam($victimTeam);
+        // Publishing a source system-wide is an operator-level act (see GithubApp saving hook).
+        $this->actingAs(systemWideSourceOperator());
         $systemWideGithubApp = GithubApp::create([
             'name' => 'System Wide GitHub App',
             'api_url' => 'https://api.github.com',
@@ -246,6 +251,7 @@ describe('GitHub Private Repository Component', function () {
             'is_public' => false,
             'is_system_wide' => true,
         ]);
+        $this->actingAs($this->user);
         $repos = [
             ['id' => 1, 'name' => 'system-repo', 'owner' => ['login' => 'testuser']],
         ];

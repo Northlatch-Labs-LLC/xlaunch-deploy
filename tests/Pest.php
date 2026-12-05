@@ -1,6 +1,10 @@
 <?php
 
+use App\Models\InstanceSettings;
 use App\Models\Server;
+use App\Models\Team;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
 use Tests\TestCase;
 
@@ -59,13 +63,44 @@ function remoteOutputSource(string $path): string
  * not fillable, so plain create()/updateOrCreate() drop it and the row lands
  * on auto-increment id 1 — InstanceSettings::get() hard-fails on findOrFail(0).
  */
-function seedInstanceSettings(array $attributes = []): \App\Models\InstanceSettings
+function seedInstanceSettings(array $attributes = []): InstanceSettings
 {
-    return \App\Models\InstanceSettings::unguarded(
-        fn () => \App\Models\InstanceSettings::updateOrCreate(['id' => 0], array_merge([
+    return InstanceSettings::unguarded(
+        fn () => InstanceSettings::updateOrCreate(['id' => 0], array_merge([
             'is_api_enabled' => true, // ApiAllowed kill switch is active; API tests opt out explicitly when needed.
         ], $attributes))
     );
+}
+
+/**
+ * A root-team (id 0) admin — the only writer allowed to publish a source
+ * is_system_wide (see the GithubApp / GitlabApp saving hooks, which reject the
+ * false→true transition for anyone else, including unauthenticated writers).
+ *
+ * The root team and admin are created on first use and reused within a test.
+ * Pair with actingAs() around system-wide fixture creation, restoring the
+ * original actor (or logging out) afterwards.
+ */
+function systemWideSourceOperator(): User
+{
+    $rootTeam = Team::unguarded(fn () => Team::query()->firstOrCreate(
+        ['id' => 0],
+        ['name' => 'root'],
+    ));
+
+    $rootAdmin = User::query()->firstWhere('email', 'system-wide-operator@test.example')
+        ?? User::factory()->create(['email' => 'system-wide-operator@test.example']);
+
+    $isRootMember = DB::table('team_user')
+        ->where('team_id', $rootTeam->id)
+        ->where('user_id', $rootAdmin->id)
+        ->exists();
+
+    if (! $isRootMember) {
+        $rootTeam->members()->attach($rootAdmin->id, ['role' => 'owner']);
+    }
+
+    return $rootAdmin;
 }
 
 /*

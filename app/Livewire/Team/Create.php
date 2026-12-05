@@ -2,12 +2,15 @@
 
 namespace App\Livewire\Team;
 
+use App\Livewire\Concerns\EnsuresActiveSubscription;
 use App\Models\Team;
 use App\Support\ValidationPatterns;
 use Livewire\Component;
 
 class Create extends Component
 {
+    use EnsuresActiveSubscription;
+
     public string $name = '';
 
     public ?string $description = null;

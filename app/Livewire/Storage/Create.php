@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Storage;
 
+use App\Livewire\Concerns\EnsuresActiveSubscription;
 use App\Models\S3Storage;
 use App\Rules\SafeWebhookUrl;
 use App\Rules\ValidS3BucketName;
@@ -13,7 +14,7 @@ use Livewire\Component;
 
 class Create extends Component
 {
-    use AuthorizesRequests;
+    use AuthorizesRequests, EnsuresActiveSubscription;
 
     public string $name;
 
