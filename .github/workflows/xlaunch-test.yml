@@ -44,5 +44,17 @@ jobs:
       # for a no-op, so page rendering never requires public/build. Do not
       # remove that without running `npm run build` here first — @vite throws
       # ViteManifestNotFoundException without a manifest (the I8 CI family).
+      # The Feature suite touches the encrypter (sessions, tokens, settings
+      # models); without APP_KEY every such test dies in MissingAppKeyException
+      # before its assertions run, so the red this job reports is mostly an
+      # environment artifact, not the audit failures it exists to surface.
+      # The key is per-run random — nothing in the suite depends on a stable
+      # one (phpunit.xml forces the in-memory testing DB and array drivers,
+      # so there is no persisted ciphertext to decrypt). The gate stays
+      # red-failing per the audit-E1 policy above; this only makes the red
+      # measure the real suite.
+      - name: Generate test APP_KEY
+        run: echo "APP_KEY=base64:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
       - name: Run Pest
         run: vendor/bin/pest tests/Unit tests/Feature tests/v4/Feature
