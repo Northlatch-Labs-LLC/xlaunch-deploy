@@ -1,7 +1,8 @@
 # Install
 
 From a fresh Ubuntu 24.04 server to a running Xlaunch Deploy in selling mode. Root or sudo on the
-server; nothing else. Every command here was run to produce the reference instance.
+server; nothing else. Every command here was run to produce the legacy cloud-VM reference instance.
+> **Northlatch production note:** Live `gridframes.app` currently runs on `slvdev` (`100.80.196.5` via Tailscale) under OrbStack Docker + Cloudflare Tunnel — see [`OPERATIONS.md`](./OPERATIONS.md) and `deploy/deploy-slvdev.sh`.
 
 ## 1. Prepare the server
 
