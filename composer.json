@@ -98,7 +98,15 @@
         },
         "optimize-autoloader": true,
         "preferred-install": "dist",
-        "sort-packages": true
+        "sort-packages": true,
+        "audit": {
+            "ignore": {
+                "PKSA-dy2g-9q4m-kp74": "laravel/mcp <1.2.1 client redirect-follow SSRF. Not reachable: this app uses laravel/mcp only as a SERVER (Mcp::web in routes/ai.php); vendor/laravel/mcp 0.6.7 ships no Client (no src/Client). Upgrade to ^1.2.1 is a 54-file migration of app/Mcp — tracked as follow-up.",
+                "PKSA-5q4v-xk3h-245g": "laravel/mcp <0.9.6 advisory. Same reachability analysis as PKSA-dy2g-9q4m-kp74: server-only usage, no Client in 0.6.7.",
+                "PKSA-ybct-gykg-xdnd": "laravel/boost <2.5.5 'Read-only SQL gate bypass'. DEV-ONLY tool (require-dev). Fix (>=2.5.5) is BLOCKED by the laravel/mcp ^0.6.7 pin: every laravel/boost >=2.5.5 requires laravel/mcp ^0.7.1+, which the root constraint forbids (composer solver, verified). Unblocks with the laravel/mcp migration follow-up.",
+                "PKSA-dsy9-9bhh-pkx6": "laravel/pint <1.32.2 'Arbitrary file write outside the project'. DEV-ONLY tool (require-dev). Blocked by the same laravel/mcp ^0.6.7 pin (pint's fixed line travels with boost's). Unblocks with the laravel/mcp migration follow-up."
+            }
+        }
     },
     "scripts": {
         "post-update-cmd": [
