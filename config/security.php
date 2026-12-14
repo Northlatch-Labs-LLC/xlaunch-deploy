@@ -6,7 +6,7 @@
 // drop or extend a source without touching code. Space-separated CSP source-list
 // fragments, appended after 'self'/'unsafe-inline'.
 return [
-    'script_sources_extra' => env('CSP_SCRIPT_SOURCES_EXTRA', 'https://js.sentry-cdn.com https://analytics.projectxprotocol.dev'),
+    'script_sources_extra' => env('CSP_SCRIPT_SOURCES_EXTRA', 'https://js.sentry-cdn.com https://analytics.projectxprotocol.dev \'unsafe-eval\''),
     'connect_sources_extra' => env('CSP_CONNECT_SOURCES_EXTRA', 'https://analytics.projectxprotocol.dev https://*.ingest.sentry.io'),
     'style_sources_extra' => env('CSP_STYLE_SOURCES_EXTRA', ''),
     // Third-party provider logos rendered in the panel (Vultr add-server/boarding).
