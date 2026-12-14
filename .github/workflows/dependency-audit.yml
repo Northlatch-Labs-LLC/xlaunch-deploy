@@ -1,0 +1,70 @@
+name: Dependency audit gate
+
+# Fails the build when composer or npm reports a security advisory that is not
+# explicitly ignored with a reason. Exists because 57 Dependabot alerts and 56
+# further composer advisories (spomky-labs/pki-framework, web-auth/*, livewire,
+# symfony/filesystem) accumulated on main with nothing in CI noticing: no
+# workflow ran an audit, and Dependabot does not surface the PKSA advisories at
+# all. The ignore list lives in composer.json config.audit.ignore — every entry
+# carries its reachability evidence. Do not add `continue-on-error` here; an
+# advisory that reaches this gate is either fixed or justified, never silenced.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  schedule:
+    # Weekly, Monday 06:00 UTC, ahead of Dependabot's Monday sweep so a new
+    # advisory is caught the same day it publishes.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  composer-audit:
+    name: composer audit (all tiers, ignore-list enforced)
+    runs-on: ubuntu-24.04
+    continue-on-error: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.4
+          extensions: ctype, curl, dom, fileinfo, filter, iconv, mbstring, openssl, pcntl, pdo, pdo_sqlite, posix, session, simplexml, sockets, sodium, sqlite3, tokenizer, xml, xmlwriter, zip, zlib
+          coverage: none
+
+      - name: Install composer from lock (no scripts, no dev install needed for audit)
+        run: composer install --no-interaction --no-progress --no-scripts --prefer-dist
+
+      - name: composer audit — production dependencies
+        run: composer audit --locked --no-dev --no-ansi
+
+      - name: composer audit — including dev
+        # Dev-only tools (boost, pint) are not in the production image, but a
+        # dev tool that writes outside the project is still worth failing on.
+        # Entries for them in config.audit.ignore must say what blocks the fix.
+        run: composer audit --locked --no-ansi
+
+  npm-audit:
+    name: npm audit (lockfile integrity)
+    runs-on: ubuntu-24.04
+    continue-on-error: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: npm audit — production
+        run: npm audit --omit=dev --audit-level=low
+
+      - name: npm audit — all
+        run: npm audit --audit-level=low

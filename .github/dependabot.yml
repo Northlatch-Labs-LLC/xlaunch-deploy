@@ -1,0 +1,37 @@
+# Dependabot keeps the lockfiles at their patched tier. Two things are deliberate:
+#
+#  * composer AND npm are both declared. The JS side (vite, postcss) had open
+#    advisories with no PR until this file existed; before it, only some
+#    ecosystems got swept.
+#  * minor-and-patch are GROUPED per ecosystem. The 2026-12 wave arrived as 12
+#    separate PRs that each touched composer.lock and would have conflicted with
+#    one another on merge; a single grouped PR is reviewable and merges cleanly.
+#    Major versions stay ungrouped so a breaking bump is reviewed alone.
+#  * Dependabot does NOT surface the PKSA advisories that `composer audit`
+#    reports (spomky-labs/*, web-auth/*). Those are caught by
+#    .github/workflows/dependency-audit.yml, which is the authoritative gate.
+version: 2
+updates:
+  - package-ecosystem: "composer"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
