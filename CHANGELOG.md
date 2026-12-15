@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 - *(security)* Enforce active subscription on livewire write components (Sentinel scan #1 finding #56)
 - *(security)* Verify update-chain artifacts before execution (Sentinel scan #1 finding #69)
 - *(livewire)* Scope subscription write-gate to livewire update requests; reconcile affected suites (Sentinel scan #1 follow-through)
+- *(security)* Include 'unsafe-eval' in the default CSP script-src for Alpine.js (#28)
 
 ### 💼 Other
 
@@ -35,6 +36,9 @@ All notable changes to this project will be documented in this file.
 - Stripe webhook idempotency ledger, throttle, generic errors
 - Gate is_system_wide to root-team admins at model layer
 - Review fixes — CSP img-src for provider logos, transfer test authority
+- *(deps)* Bring composer.lock above every open advisory floor
+- *(deps)* Bump vite to 8.3.4 and pin postcss-selector-parser >=6.1.5
+- *(deps)* Bump the npm minor-and-patch group with 6 updates, bun.lock resynced
 
 ### 📚 Documentation
 
@@ -85,6 +89,7 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Update changelog
+- Update changelog
 
 ### 🧪 Testing
 
@@ -101,6 +106,7 @@ All notable changes to this project will be documented in this file.
 - *(xlaunch)* Triage pass 7b final — SentinelUpdateCheckIndependence repinned to post-424dbd36ff architecture (I11 salvage, controller-finished)
 - Enable instance API by default in test seeding (fix merge-caused 403s)
 - Enable instance API by default in test seeding (fix merge-caused 403s)
+- Anchor Process::fake patterns to the remote command, not a path substring
 
 ### ⚙️ Miscellaneous Tasks
 
@@ -114,6 +120,8 @@ All notable changes to this project will be documented in this file.
 - *(release)* 4.4.18 — security hardening release
 - *(ci)* Decommission OVH deploy paths
 - *(pest)* Generate a per-run APP_KEY so the red gate measures the real suite (Sentinel scan #1 follow-through)
+- Add a dependency audit gate and an explicit Dependabot config
+- *(deploy)* Add slvdev Tailscale deploy pipeline and update ops docs
 
 ### 🛡️ Security
 
