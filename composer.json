@@ -53,7 +53,7 @@
         "spatie/laravel-schemaless-attributes": "^2.6.0",
         "spatie/url": "^2.4",
         "stevebauman/purify": "^6.3.2",
-        "stripe/stripe-php": "^16.6.0",
+        "stripe/stripe-php": "^23.1.0",
         "symfony/yaml": "^7.4.15",
         "visus/cuid2": "^6.0.0",
         "yosymfony/toml": "^1.0.4",
