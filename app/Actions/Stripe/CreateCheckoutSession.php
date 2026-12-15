@@ -8,7 +8,6 @@ use App\Models\Team;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Stripe\Stripe;
 use Stripe\StripeClient;
 use Throwable;
 
@@ -48,13 +47,12 @@ class CreateCheckoutSession
             throw new CheckoutUnavailableException('A subscription checkout is already being created for this team.');
         }
 
-        $previousMaxNetworkRetries = Stripe::getMaxNetworkRetries();
-        Stripe::setMaxNetworkRetries(2);
-
+        // Network retries are configured once at client construction (AppServiceProvider).
+        // stripe-php >= 17 ignores Stripe::setMaxNetworkRetries() called after a client
+        // exists, so the former set/restore around this call was silently a no-op.
         try {
             return $this->createOrReuseSession($team, $user, $priceId);
         } finally {
-            Stripe::setMaxNetworkRetries($previousMaxNetworkRetries);
             $lock->release();
         }
     }
