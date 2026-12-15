@@ -41,6 +41,8 @@ All notable changes to this project will be documented in this file.
 - *(deps)* Bump vite to 8.3.4 and pin postcss-selector-parser >=6.1.5
 - *(deps)* Bump the npm minor-and-patch group with 6 updates, bun.lock resynced
 - PR #23 (25 minor updates) rebased onto main after #28 (#29)
+- *(deps)* Bump resend/resend-laravel 0.20.0 -> 1.7.0 (#32)
+- *(deps)* Bump laravel/tinker 2.11.1 -> 3.2.0 (#33)
 
 ### 📚 Documentation
 
@@ -83,6 +85,7 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Rewrite README for GridFrames; harden PR quality gate
+- Update changelog
 - Update changelog
 - Update changelog
 - Update changelog
