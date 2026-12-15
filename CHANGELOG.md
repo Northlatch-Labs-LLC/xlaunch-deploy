@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file.
 - *(security)* Verify update-chain artifacts before execution (Sentinel scan #1 finding #69)
 - *(livewire)* Scope subscription write-gate to livewire update requests; reconcile affected suites (Sentinel scan #1 follow-through)
 - *(security)* Include 'unsafe-eval' in the default CSP script-src for Alpine.js (#28)
+- *(deps)* Amphp/websocket 2.0.4 -> 2.0.5 (PKSA-jtc3-b4w4-pttx, high) (#31)
 
 ### 💼 Other
 
@@ -92,6 +93,7 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Update changelog
+- Update changelog
 
 ### 🧪 Testing
 
@@ -124,6 +126,7 @@ All notable changes to this project will be documented in this file.
 - *(pest)* Generate a per-run APP_KEY so the red gate measures the real suite (Sentinel scan #1 follow-through)
 - Add a dependency audit gate and an explicit Dependabot config
 - *(deploy)* Add slvdev Tailscale deploy pipeline and update ops docs
+- *(build)* Push the SHA image to this org's ghcr namespace (#30)
 
 ### 🛡️ Security
 
