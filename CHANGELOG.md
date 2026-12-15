@@ -43,6 +43,7 @@ All notable changes to this project will be documented in this file.
 - PR #23 (25 minor updates) rebased onto main after #28 (#29)
 - *(deps)* Bump resend/resend-laravel 0.20.0 -> 1.7.0 (#32)
 - *(deps)* Bump laravel/tinker 2.11.1 -> 3.2.0 (#33)
+- *(deps)* Bump stripe/stripe-php 16.6.0 -> 23.1.0 + SDK-23 API alignment (#34)
 
 ### 📚 Documentation
 
@@ -85,6 +86,7 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Rewrite README for GridFrames; harden PR quality gate
+- Update changelog
 - Update changelog
 - Update changelog
 - Update changelog
