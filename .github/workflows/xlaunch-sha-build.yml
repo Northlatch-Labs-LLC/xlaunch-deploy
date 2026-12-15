@@ -12,7 +12,7 @@ env:
   GITHUB_REGISTRY: ghcr.io
   # The image lives in this repository's own package namespace: pushing to the northlatch or docker
   # hub namespaces needs credentials this repository does not hold.
-  IMAGE_NAME: "gridframe-systems-llc/gridframes"
+  IMAGE_NAME: "northlatch-labs-llc/gridframes"
 
 jobs:
   build-push:
