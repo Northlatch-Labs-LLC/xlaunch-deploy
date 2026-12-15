@@ -10,7 +10,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
-use Stripe\Stripe;
+use Stripe\StripeClient;
 
 class UpdateStripeCustomerEmailJob implements ShouldBeEncrypted, ShouldQueue
 {
@@ -67,10 +67,13 @@ class UpdateStripeCustomerEmailJob implements ShouldBeEncrypted, ShouldQueue
                 return;
             }
 
-            Stripe::setApiKey(config('subscription.stripe_api_key'));
+            // StripeClient is resolved fresh per job: stripe-php v23 no longer preserves
+            // API keys across native serialization, and the legacy global/static API
+            // (\Stripe\Customer::…) mutates process-wide state inside a queue worker.
+            $stripe = app(StripeClient::class);
 
             try {
-                $stripeCustomer = \Stripe\Customer::retrieve($stripe_customer_id);
+                $stripeCustomer = $stripe->customers->retrieve($stripe_customer_id);
                 $currentStripeEmail = $stripeCustomer->email;
 
                 // Only update if the current Stripe email matches the user's old email
@@ -86,7 +89,7 @@ class UpdateStripeCustomerEmailJob implements ShouldBeEncrypted, ShouldQueue
                 }
 
                 // Update Stripe customer email
-                \Stripe\Customer::update($stripe_customer_id, ['email' => $this->newEmail]);
+                $stripe->customers->update($stripe_customer_id, ['email' => $this->newEmail]);
 
             } catch (\Exception $e) {
                 Log::error('Failed to retrieve or update Stripe customer', [

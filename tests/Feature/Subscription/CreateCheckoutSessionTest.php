@@ -12,7 +12,6 @@ use Stripe\Service\BillingPortal\SessionService as BillingPortalSessionService;
 use Stripe\Service\Checkout\SessionService;
 use Stripe\Service\CustomerService;
 use Stripe\Service\SubscriptionService;
-use Stripe\Stripe;
 use Stripe\StripeClient;
 
 uses(RefreshDatabase::class);
@@ -90,14 +89,15 @@ test('separate checkout attempts let the SDK manage idempotency', function () {
     Subscription::create(['team_id' => $this->team->id, 'stripe_customer_id' => 'cus_existing']);
     $session = (object) ['id' => 'cs_retry', 'url' => 'https://checkout.stripe.test/cs_retry'];
     $payloads = [];
-    $originalRetries = Stripe::getMaxNetworkRetries();
 
     $this->stripeSubscriptions->shouldReceive('all')->twice()->andReturn(stripeCheckoutCollection([]));
     $this->checkoutSessions->shouldReceive('all')->twice()->andReturn(stripeCheckoutCollection([]));
     $this->checkoutSessions->shouldReceive('create')->twice()
         ->withArgs(function (array $payload, array $options = []) use (&$payloads): bool {
+            // The SDK owns retries and idempotency: the action never passes its own key.
+            // (Network retries are configured on the client itself since stripe-php 17; see
+            // the container-binding test below for that guarantee.)
             expect($options)->not->toHaveKey('idempotency_key');
-            expect(Stripe::getMaxNetworkRetries())->toBe(2);
             $payloads[] = $payload;
 
             return $payload['customer'] === 'cus_existing';
@@ -109,8 +109,17 @@ test('separate checkout attempts let the SDK manage idempotency', function () {
     $action->execute($this->team, $this->user, 'price_monthly');
 
     expect($payloads)->toHaveCount(2)
-        ->and($payloads[1]['expires_at'])->toBeGreaterThan($payloads[0]['expires_at'])
-        ->and(Stripe::getMaxNetworkRetries())->toBe($originalRetries);
+        ->and($payloads[1]['expires_at'])->toBeGreaterThan($payloads[0]['expires_at']);
+});
+
+test('the container-bound Stripe client retries transient network failures twice', function () {
+    // stripe-php >= 17 reads max_network_retries only at construction and ignores
+    // Stripe::setMaxNetworkRetries() afterwards, so the guarantee must live on the
+    // client the container hands out — the one every action, job and webhook uses.
+    $client = app(StripeClient::class);
+
+    expect($client)->toBeInstanceOf(StripeClient::class)
+        ->and($client->getMaxNetworkRetries())->toBe(2);
 });
 
 test('an existing active Stripe subscription blocks checkout', function () {
@@ -299,14 +308,12 @@ test('the checkout lock blocks a concurrent request before it calls Stripe', fun
 
 test('a Stripe connection failure releases the lock without creating another session', function () {
     Subscription::create(['team_id' => $this->team->id, 'stripe_customer_id' => 'cus_existing']);
-    $originalRetries = Stripe::getMaxNetworkRetries();
     $this->stripeSubscriptions->shouldReceive('all')->once()->andReturn(stripeCheckoutCollection([]));
     $this->checkoutSessions->shouldReceive('all')->once()->andReturn(stripeCheckoutCollection([]));
     $this->checkoutSessions->shouldReceive('create')->once()->andThrow(new ApiConnectionException('Connection failed'));
 
     expect(fn () => (new CreateCheckoutSession($this->stripe))->execute($this->team, $this->user, 'price_monthly'))
         ->toThrow(ApiConnectionException::class);
-    expect(Stripe::getMaxNetworkRetries())->toBe($originalRetries);
     $lock = Cache::lock(CreateCheckoutSession::lockKey($this->team->id), 30);
     try {
         expect($lock->get())->toBeTrue();

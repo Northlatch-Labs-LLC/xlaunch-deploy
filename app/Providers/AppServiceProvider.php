@@ -16,7 +16,16 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->bind(StripeClient::class, fn () => new StripeClient(config('subscription.stripe_api_key')));
+        // stripe-php >= 17 reads max_network_retries only at client construction; later
+        // Stripe::setMaxNetworkRetries() calls are ignored. Set it here so every client
+        // resolved from the container (checkout, webhooks, jobs) retries transient
+        // network failures twice — the behaviour CreateCheckoutSession used to attempt
+        // via the global setter. v23's constructor takes a single config array
+        // (['api_key' => …]); the old ($apiKey, $config) two-argument form is gone.
+        $this->app->bind(StripeClient::class, fn () => new StripeClient([
+            'api_key' => config('subscription.stripe_api_key'),
+            'max_network_retries' => 2,
+        ]));
     }
 
     public function boot(): void
