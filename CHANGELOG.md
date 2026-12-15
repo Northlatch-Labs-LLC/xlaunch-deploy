@@ -39,6 +39,7 @@ All notable changes to this project will be documented in this file.
 - *(deps)* Bring composer.lock above every open advisory floor
 - *(deps)* Bump vite to 8.3.4 and pin postcss-selector-parser >=6.1.5
 - *(deps)* Bump the npm minor-and-patch group with 6 updates, bun.lock resynced
+- PR #23 (25 minor updates) rebased onto main after #28 (#29)
 
 ### 📚 Documentation
 
@@ -81,6 +82,7 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Rewrite README for GridFrames; harden PR quality gate
+- Update changelog
 - Update changelog
 - Update changelog
 - Update changelog
