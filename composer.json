@@ -55,7 +55,7 @@
         "stevebauman/purify": "^6.3.2",
         "stripe/stripe-php": "^23.1.0",
         "symfony/yaml": "^7.4.15",
-        "visus/cuid2": "^6.0.0",
+        "visus/cuid2": "^7.0.0",
         "yosymfony/toml": "^1.0.4",
         "zircote/swagger-php": "^5.8.3"
     },

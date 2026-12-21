@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3db898b0edbf9483737348a7b6bc13d3",
+    "content-hash": "51a6f010bacb601c03bba705ad90ad23",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2781,8 +2781,7 @@
                 "issues": "https://github.com/laravel/tinker/issues",
                 "source": "https://github.com/laravel/tinker/tree/v3.2.0"
             },
-            "time": "2026-11-11T14:11:46+00:00",
-            "published-time": "2026-11-17T15:22:49+00:00"
+            "time": "2026-11-11T14:11:46+00:00"
         },
         {
             "name": "laravel/ui",
@@ -8018,8 +8017,7 @@
                 "issues": "https://github.com/stripe/stripe-php/issues",
                 "source": "https://github.com/stripe/stripe-php/tree/v23.1.0"
             },
-            "time": "2026-11-19T03:46:04+00:00",
-            "published-time": "2026-11-19T03:47:38+00:00"
+            "time": "2026-11-19T03:46:04+00:00"
         },
         {
             "name": "symfony/clock",
@@ -11412,35 +11410,34 @@
         },
         {
             "name": "visus/cuid2",
-            "version": "6.0.0",
+            "version": "7.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/visus-io/php-cuid2.git",
-                "reference": "834c8a1c04684931600ee7a4189150b331a5b56c"
+                "reference": "a495550b8a88a4813f6a15683eb74bbb60312fe1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/visus-io/php-cuid2/zipball/834c8a1c04684931600ee7a4189150b331a5b56c",
-                "reference": "834c8a1c04684931600ee7a4189150b331a5b56c",
+                "url": "https://api.github.com/repos/visus-io/php-cuid2/zipball/a495550b8a88a4813f6a15683eb74bbb60312fe1",
+                "reference": "a495550b8a88a4813f6a15683eb74bbb60312fe1",
                 "shasum": ""
             },
             "require": {
-                "php": "^8.2",
-                "symfony/polyfill-php83": "^1.32"
+                "php": "^8.3"
             },
             "require-dev": {
-                "captainhook/captainhook": "^5.27",
-                "captainhook/hook-installer": "^1.0",
-                "captainhook/plugin-composer": "^5.3",
-                "dealerdirect/phpcodesniffer-composer-installer": "^1.2",
-                "ergebnis/composer-normalize": "^2.29",
+                "captainhook/captainhook": "^5.29.2",
+                "captainhook/hook-installer": "^1.0.5",
+                "captainhook/plugin-composer": "^5.3.3",
+                "dealerdirect/phpcodesniffer-composer-installer": "^1.2.1",
+                "ergebnis/composer-normalize": "^2.52",
                 "php-parallel-lint/php-parallel-lint": "^1.4",
-                "phpbench/phpbench": "^1.4",
-                "phpstan/phpstan": "^1.9",
-                "phpunit/phpunit": "^10.5",
-                "ramsey/conventional-commits": "^1.5",
-                "slevomat/coding-standard": "^8.25",
-                "squizlabs/php_codesniffer": "^4.0"
+                "phpbench/phpbench": "^1.7",
+                "phpstan/phpstan": "^2.2.7",
+                "phpunit/phpunit": "^12.5.33",
+                "ramsey/conventional-commits": "^1.7",
+                "slevomat/coding-standard": "^8.31.1",
+                "squizlabs/php_codesniffer": "^4.0.1"
             },
             "suggest": {
                 "ext-gmp": "Enables faster math with arbitrary precision integers using GMP."
@@ -11476,9 +11473,9 @@
             ],
             "support": {
                 "issues": "https://github.com/visus-io/php-cuid2/issues",
-                "source": "https://github.com/visus-io/php-cuid2/tree/6.0.0"
+                "source": "https://github.com/visus-io/php-cuid2/tree/7.0.0"
             },
-            "time": "2025-12-18T14:52:27+00:00"
+            "time": "2026-09-21T10:58:46+00:00"
         },
         {
             "name": "vlucas/phpdotenv",
@@ -13232,8 +13229,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-01T17:50:39+00:00",
-            "published-time": "2026-11-01T17:54:44+00:00"
+            "time": "2026-11-01T17:50:39+00:00"
         },
         {
             "name": "amphp/websocket-client",
@@ -13632,8 +13628,7 @@
                 "issues": "https://github.com/driftingly/rector-laravel/issues",
                 "source": "https://github.com/driftingly/rector-laravel/tree/2.5.0"
             },
-            "time": "2026-06-02T16:22:14+00:00",
-            "published-time": "2026-06-02T16:21:38+00:00"
+            "time": "2026-06-02T16:22:14+00:00"
         },
         {
             "name": "fakerphp/faker",
@@ -15254,8 +15249,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-04T09:27:29+00:00",
-            "published-time": "2026-12-04T09:28:08+00:00"
+            "time": "2026-12-04T09:27:29+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
@@ -15748,8 +15742,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-07T22:25:11+00:00",
-            "published-time": "2026-12-07T22:25:17+00:00"
+            "time": "2026-12-07T22:25:11+00:00"
         },
         {
             "name": "revolt/event-loop",
@@ -17133,5 +17126,5 @@
         "php": "^8.4"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.11.0"
+    "plugin-api-version": "2.9.0"
 }
