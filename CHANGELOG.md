@@ -19,6 +19,7 @@ All notable changes to this project will be documented in this file.
 - *(livewire)* Scope subscription write-gate to livewire update requests; reconcile affected suites (Sentinel scan #1 follow-through)
 - *(security)* Include 'unsafe-eval' in the default CSP script-src for Alpine.js (#28)
 - *(deps)* Amphp/websocket 2.0.4 -> 2.0.5 (PKSA-jtc3-b4w4-pttx, high) (#31)
+- *(deps)* Update audited packages to patched Symfony/amphp/phpseclib releases
 
 ### 💼 Other
 
@@ -44,6 +45,7 @@ All notable changes to this project will be documented in this file.
 - *(deps)* Bump resend/resend-laravel 0.20.0 -> 1.7.0 (#32)
 - *(deps)* Bump laravel/tinker 2.11.1 -> 3.2.0 (#33)
 - *(deps)* Bump stripe/stripe-php 16.6.0 -> 23.1.0 + SDK-23 API alignment (#34)
+- *(deps)* Bump the minor-and-patch group with 4 updates (#41)
 
 ### 📚 Documentation
 
@@ -86,6 +88,7 @@ All notable changes to this project will be documented in this file.
 - Update changelog
 - Update changelog
 - Rewrite README for GridFrames; harden PR quality gate
+- Update changelog
 - Update changelog
 - Update changelog
 - Update changelog
