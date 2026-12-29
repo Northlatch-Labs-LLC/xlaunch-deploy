@@ -57,7 +57,7 @@
         "symfony/yaml": "^7.4.15",
         "visus/cuid2": "^6.0.0",
         "yosymfony/toml": "^1.0.4",
-        "zircote/swagger-php": "^5.8.3"
+        "zircote/swagger-php": "^7.16.0"
     },
     "require-dev": {
         "driftingly/rector-laravel": "^2.5.0",
